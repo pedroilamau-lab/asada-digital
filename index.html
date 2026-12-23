@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ASADA Digital</title>
+  <link rel="icon" href="data:," />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0284c7" />
+  <style>
+    :root {
+      --primary: #0284c7;
+      --primary-dark: #0369a1;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --err: #dc2626;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: #0f172a; color: #fff; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,.2);
+    }
+    .topbar-left h1 { margin: 0; font-size: 16px; letter-spacing: .3px; }
+    .topbar-left .date-info { font-size: 12px; color: #93c5fd; margin-top: 2px; }
+    .badge {
+      padding: 4px 8px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      display: inline-block; white-space: nowrap;
+    }
+    .badge-ok { background: #166534; color: #dcfce7; }
+    .badge-off { background: #991b1b; color: #fee2e2; }
+    .badge-warn { background: #92400e; color: #fef3c7; }
+    .container { max-width: 900px; margin: 14px auto; padding: 0 12px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 14px;
+    }
+    h2 { margin: 0 0 12px; font-size: 17px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%; padding: 11px 12px; font-size: 15px;
+      border: 1px solid var(--border); border-radius: 8px; background: #fff;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(2,132,199,.2); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+    .btn {
+      border: none; border-radius: 8px; padding: 12px 14px; font-size: 14px;
+      font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-ok { background: var(--ok); color: #fff; }
+    .btn-warn { background: var(--warn); color: #fff; }
+    .btn-err { background: var(--err); color: #fff; }
+    .btn-ghost { background: #e2e8f0; color: var(--text); }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab-btn {
+      flex: 1; min-width: 110px; padding: 10px; border: 1px solid var(--border);
+      background: #fff; border-radius: 8px; font-weight: 700; cursor: pointer; color: var(--muted);
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .info-box {
+      background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px;
+      padding: 10px 12px; margin: 10px 0; font-size: 14px;
+    }
+    .alert { padding: 10px 12px; border-radius: 8px; font-size: 13px; margin: 10px 0; font-weight: 600; }
+    .alert-err { background: #fee2e2; color: #991b1b; }
+    .alert-warn { background: #fef3c7; color: #92400e; }
+    .alert-ok { background: #dcfce7; color: #166534; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; white-space: nowrap; }
+    th { background: #f8fafc; font-weight: 700; color: var(--muted); }
+    .hidden { display: none !important; }
+    .actions-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- ENCABEZADO FIJO CON FECHA AUTOMÁTICA Y PERÍODO -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1 id="appTitle">💧 ASADA Digital</h1>
+      <div class="date-info" id="headerDate">Cargando fecha...</div>
+    </div>
+    <div style="text-align:right;">
+      <span id="netBadge" class="badge badge-ok">Online</span><br/>
+      <span id="pendingBadge" class="badge badge-warn" style="margin-top:4px;">0 pendientes</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ALERTA DE RELOJ DESCONFIGURADO -->
+    <div id="clockAlert" class="alert alert-err hidden">
+      ⚠️ Atención: La fecha del dispositivo parece anterior a la última lectura guardada. Verifica la hora antes de registrar lecturas.
+    </div>
+
+    <!-- PANTALLA DE LOGIN -->
+    <section id="loginView" class="card" style="max-width:420px;margin:30px auto;">
+      <h2>Iniciar sesión</h2>
+      <p style="font-size:13px;color:var(--muted);margin-top:0;">Ingresa con tu usuario y PIN asignado.</p>
+      <label for="loginUser">Usuario</label>
+      <input id="loginUser" type="text" placeholder="Ej: lector1" autocomplete="username" />
+      <label for="loginPin">PIN / Clave</label>
+      <input id="loginPin" type="password" inputmode="numeric" placeholder="****" autocomplete="current-password" />
+      <div id="loginMsg"></div>
+      <div class="actions-bar">
+        <button class="btn btn-primary" onclick="doLogin()">Entrar</button>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:12px;">
+        Usuarios demo: <code>admin_super / 1234</code>, <code>asada_admin / 2222</code>, <code>lector1 / 3333</code>
+      </p>
+    </section>
+
+    <!-- PANTALLA PRINCIPAL (AUTENTICADO) -->
+    <section id="appView" class="hidden">
+      <div class="card" style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div style="font-size:13px;">
+          Sesión: <strong id="sessionUser">-</strong> (<span id="sessionRole">-</span>)
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-ok" style="padding:7px 12px;font-size:12px;" onclick="syncAll()">🔄 Sincronizar</button>
+          <button class="btn btn-ghost" style="padding:7px 12px;font-size:12px;" onclick="logout()">Salir</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tomaTab" onclick="switchTab('tomaTab', this)">📋 Toma / Lectura</button>
+        <button class="tab-btn" data-tab="consultaTab" onclick="switchTab('consultaTab', this)">🔍 Buscar Cédula</button>
+        <button class="tab-btn" data-tab="nuevoAbonadoTab" onclick="switchTab('nuevoAbonadoTab', this)">➕ Nuevo Abonado</button>
+        <button class="tab-btn hidden" id="histTabBtn" data-tab="histTab" onclick="switchTab('histTab', this)">📅 Histórico</button>
+        <button class="tab-btn hidden" id="superTabBtn" data-tab="superTab" onclick="switchTab('superTab', this)">⚙️ Control App</button>
+      </div>
+
+      <!-- TAB 1: TOMA DE LECTURAS -->
+      <div id="tomaTab" class="card">
+        <h2>Toma de Lectura</h2>
+        <div class="row">
+          <div>
+            <label for="scanInput">Código de barras / N° Medidor</label>
+            <input id="scanInput" type="text" placeholder="Escanea o escribe el código" autofocus />
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:6px;">
+            <button class="btn btn-primary" style="width:auto;flex:1;" onclick="buscarMedidor()">Buscar</button>
+            <button class="btn btn-ghost" onclick="limpiarFormulario()" title="Limpiar">↺</button>
+          </div>
+        </div>
+
+        <div id="medidorInfo" class="info-box hidden"></div>
+
+        <form id="lecturaForm" onsubmit="guardarLectura(event)" class="hidden">
+          <div class="row">
+            <div>
+              <label for="lectAnterior">Lectura Anterior (m³)</label>
+              <input id="lectAnterior" type="number" readonly style="background:#f8fafc;" />
+            </div>
+            <div>
+              <label for="lectActual">Lectura Actual (m³) *</label>
+              <input id="lectActual" type="number" step="0.01" required oninput="calcConsumo()" />
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label for="consumoCalc">Consumo Calculado (m³)</label>
+              <input id="consumoCalc" type="number" readonly style="background:#f8fafc;font-weight:700;" />
+            </div>
+            <div>
+              <label for="estadoLectura">Estado / Incidencia</label>
+              <select id="estadoLectura">
+                <option value="Normal">Normal</option>
+                <option value="Medidor dañado / parado">Medidor dañado / parado</option>
+                <option value="Medidor ilegible / empañado">Medidor ilegible / empañado</option>
+                <option value="Acceso bloqueado">Acceso bloqueado</option>
+                <option value="Fuga visible">Fuga visible</option>
+                <option value="Paja suspendida">Paja suspendida</option>
+              </select>
+            </div>
+          </div>
+
+          <label for="obsInput">Observaciones (opcional)</label>
+          <textarea id="obsInput" rows="2" placeholder="Nota de campo..."></textarea>
+
+          <div id="formAlert"></div>
+          <div class="actions-bar">
+            <button type="submit" class="btn btn-primary" id="btnGuardar">💾 Guardar Lectura</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB 2: CONSULTA POR CÉDULA (MÚLTIPLES PAJAS) -->
+      <div id="consultaTab" class="card hidden">
+        <h2>Consultar por ID Abonado (Cédula)</h2>
+        <div class="row">
+          <input id="searchCedula" type="text" placeholder="Ej: 301230456" />
+          <button class="btn btn-primary" onclick="buscarPorCedula()">Consultar</button>
+        </div>
+        <div id="cedulaResults" style="margin-top:12px;"></div>
+      </div>
+
+      <!-- TAB 3: NUEVO ABONADO (SUPER, ADMIN y LECTOR) -->
+      <div id="nuevoAbonadoTab" class="card hidden">
+        <h2>Nuevo Abonado / Paja</h2>
+        <form id="nuevoAbonadoForm" onsubmit="guardarNuevoAbonado(event)">
+          <div class="row">
+            <div>
+              <label for="abCedula">ID Abonado (Cédula) *</label>
+              <input id="abCedula" type="text" required placeholder="Ej: 301230456" />
+            </div>
+            <div>
+              <label for="abNombre">Nombre completo *</label>
+              <input id="abNombre" type="text" required placeholder="Nombre y apellidos" />
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label for="abCodigo">Código de barras / N° Medidor *</label>
+              <input id="abCodigo" type="text" required placeholder="Ej: MED-004" />
+            </div>
+            <div>
+              <label for="abPaja">Paja / Alias</label>
+              <input id="abPaja" type="text" placeholder="Ej: Casa principal / Apartamento 2" />
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label for="abSector">Sector *</label>
+              <input id="abSector" type="text" required placeholder="Ej: Centro" />
+            </div>
+            <div>
+              <label for="abUltLectura">Última lectura inicial (m³)</label>
+              <input id="abUltLectura" type="number" step="0.01" value="0" />
+            </div>
+          </div>
+
+          <div id="abDupBox" class="alert alert-warn hidden" style="margin-top:10px;">
+            <div id="abDupText"></div>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;color:#92400e;cursor:pointer;">
+              <input id="abConfirmOverwrite" type="checkbox" style="width:auto;" />
+              <span>Confirmo que deseo actualizar/sobrescribir los datos de este medidor.</span>
+            </label>
+          </div>
+
+          <div id="abAlert"></div>
+          <div class="actions-bar">
+            <button type="submit" class="btn btn-primary">💾 Guardar Abonado</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB 4: HISTÓRICO FILTRABLE (ADMIN y SUPER) -->
+      <div id="histTab" class="card hidden">
+        <h2>Histórico de Lecturas</h2>
+        <div class="row">
+          <div>
+            <label for="filterPeriodo">Filtrar por Mes (Período)</label>
+            <input id="filterPeriodo" type="month" onchange="renderHistorico()" />
+          </div>
+          <div>
+            <label for="filterTexto">Buscar Cédula, Nombre o Medidor</label>
+            <input id="filterTexto" type="text" placeholder="Escribe para filtrar..." oninput="renderHistorico()" />
+          </div>
+        </div>
+        <div class="table-wrap" style="margin-top:12px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Período</th>
+                <th>Fecha</th>
+                <th>ID Abonado</th>
+                <th>Nombre</th>
+                <th>Medidor</th>
+                <th>Sector</th>
+                <th>Ant.</th>
+                <th>Act.</th>
+                <th>Consumo</th>
+                <th>Estado</th>
+                <th>Sync</th>
+              </tr>
+            </thead>
+            <tbody id="histBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 5: CONTROL DE APP (SUPER USUARIO) -->
+      <div id="superTab" class="card hidden">
+        <h2>Control Maestro (Super Usuario)</h2>
+        <p style="font-size:13px;color:var(--muted);">Habilita o suspende el acceso de la ASADA según el estado de pago mensual.</p>
+        <div id="superStatus" class="info-box">Estado actual: -</div>
+        <label for="superMsg">Mensaje de bloqueo</label>
+        <input id="superMsg" type="text" value="Servicio temporalmente suspendido por falta de pago." />
+        <div class="actions-bar">
+          <button class="btn btn-ok" onclick="toggleAppStatus('ACTIVA')">✅ Activar App</button>
+          <button class="btn btn-err" onclick="toggleAppStatus('SUSPENDIDA')">⛔ Suspender App</button>
+        </div>
+        <div id="superAlert"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Tu URL oficial de Google Apps Script
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzuj5Xqn9CPFg4dhoeG2jxNsySkTt1ki5lH7PEchAgr4pyCvKQMmPlxw0O3tEj6JnKz/exec';
+
+    // Registro Service Worker para uso Offline
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // Almacenamiento local (Offline-First)
+    const DB = {
+      get: (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } },
+      set: (k, v) => localStorage.setItem(k, JSON.stringify(v))
+    };
+
+    let state = {
+      user: DB.get('asada_user', null),
+      pin: DB.get('asada_pin', ''),
+      config: DB.get('asada_config', { ESTADO_APP: 'ACTIVA', NOMBRE_ASADA: 'ASADA Digital' }),
+      abonados: DB.get('asada_abonados', []),
+      historico: DB.get('asada_historico', []),
+      pendientes: DB.get('asada_pendientes', []),
+      pendientesAbonados: DB.get('asada_pendientes_abonados', []),
+      medidorActivo: null
+    };
+
+    function getNowInfo() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const legible = now.toLocaleDateString('es-CR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      return {
+        periodo: `${y}-${m}`,
+        fechaHora: `${y}-${m}-${d} ${hh}:${mm}`,
+        legible: legible.charAt(0).toUpperCase() + legible.slice(1)
+      };
+    }
+
+    function formatFechaEs(raw) {
+      if (!raw) return '';
+      const str = String(raw).trim();
+      const m = str.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+      let d;
+      if (m) {
+        d = new Date(
+          Number(m[1]),
+          Number(m[2]) - 1,
+          Number(m[3]),
+          Number(m[4] || 0),
+          Number(m[5] || 0)
+        );
+      } else {
+        d = new Date(str);
+      }
+      if (Number.isNaN(d.getTime())) {
+        return str.replace(/GMT.*$/i, '').trim();
+      }
+      return d.toLocaleString('es-CR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+    }
+
+    function updateHeader() {
+      const info = getNowInfo();
+      document.getElementById('appTitle').textContent = '💧 ' + (state.config.NOMBRE_ASADA || 'ASADA Digital');
+      document.getElementById('headerDate').textContent = `${info.legible} • Período: ${info.periodo}`;
+      const netBadge = document.getElementById('netBadge');
+      netBadge.textContent = navigator.onLine ? 'Online' : 'Offline';
+      netBadge.className = 'badge ' + (navigator.onLine ? 'badge-ok' : 'badge-off');
+
+      const totalPendientes = state.pendientes.length + state.pendientesAbonados.length;
+      const pendingBadge = document.getElementById('pendingBadge');
+      pendingBadge.textContent = `${totalPendientes} pendientes`;
+      pendingBadge.className = 'badge ' + (totalPendientes > 0 ? 'badge-warn' : 'badge-ok');
+
+      const lastDate = DB.get('asada_last_date', '');
+      if (lastDate && info.fechaHora < lastDate) {
+        document.getElementById('clockAlert').classList.remove('hidden');
+      } else {
+        document.getElementById('clockAlert').classList.add('hidden');
+      }
+    }
+
+    window.addEventListener('online', () => { updateHeader(); syncAll(true); });
+    window.addEventListener('offline', updateHeader);
+    setInterval(updateHeader, 30000);
+
+    // Captura rápida con tecla Enter desde el escáner
+    document.getElementById('scanInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); buscarMedidor(); }
+    });
+
+    // Enter en consulta por cédula
+    document.getElementById('searchCedula').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); buscarPorCedula(); }
+    });
+
+    // Revisión de medidor duplicado en Nuevo Abonado
+    document.getElementById('abCodigo').addEventListener('input', revisarMedidorDuplicado);
+    document.getElementById('abCodigo').addEventListener('blur', revisarMedidorDuplicado);
+
+    // Enter en login
+    ['loginUser', 'loginPin'].forEach(id => {
+      document.getElementById(id).addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); doLogin(); }
+      });
+    });
+
+    async function doLogin() {
+      const usuario = document.getElementById('loginUser').value.trim();
+      const pin = document.getElementById('loginPin').value.trim();
+      const msg = document.getElementById('loginMsg');
+      if (!usuario || !pin) {
+        msg.innerHTML = '<div class="alert alert-warn">Ingresa usuario y PIN.</div>';
+        return;
+      }
+
+      if (navigator.onLine) {
+        msg.innerHTML = '<div class="alert alert-ok">Validando...</div>';
+        try {
+          const url = `${API_URL}?action=login&usuario=${encodeURIComponent(usuario)}&pin=${encodeURIComponent(pin)}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (!data.ok || !data.user || !data.user.usuario) {
+            msg.innerHTML = `<div class="alert alert-err">${data.error || 'Respuesta de login inválida'}</div>`;
+            return;
+          }
+          state.user = data.user;
+          state.pin = pin;
+          state.config = data.config || state.config;
+          DB.set('asada_user', state.user);
+          DB.set('asada_pin', state.pin);
+          DB.set('asada_config', state.config);
+          await syncDown();
+          enterApp();
+        } catch (err) {
+          msg.innerHTML = `<div class="alert alert-err">No se pudo conectar con Google Sheets: ${err.message}</div>`;
+        }
+      } else {
+        if (state.user && state.user.usuario.toLowerCase() === usuario.toLowerCase() && state.pin === pin) {
+          enterApp();
+        } else {
+          msg.innerHTML = '<div class="alert alert-err">Sin internet: solo puedes entrar con el último usuario validado en este dispositivo.</div>';
+        }
+      }
+    }
+
+    function enterApp() {
+      if (!state.user || !state.user.usuario) {
+        logout();
+        return;
+      }
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+      document.getElementById('sessionUser').textContent = state.user.usuario;
+      document.getElementById('sessionRole').textContent = state.user.rol;
+
+      const isAdmin = state.user.rol === 'ADMIN' || state.user.rol === 'SUPER';
+      document.getElementById('histTabBtn').classList.toggle('hidden', !isAdmin);
+
+      const isSuper = state.user.rol === 'SUPER';
+      document.getElementById('superTabBtn').classList.toggle('hidden', !isSuper);
+      if (!isSuper) {
+        document.getElementById('superTab').classList.add('hidden');
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector('.tab-btn[data-tab="tomaTab"]')?.classList.add('active');
+        ['tomaTab', 'consultaTab', 'nuevoAbonadoTab', 'histTab'].forEach(id =>
+          document.getElementById(id).classList.toggle('hidden', id !== 'tomaTab')
+        );
+      }
+
+      document.getElementById('filterPeriodo').value = getNowInfo().periodo;
+      document.getElementById('superStatus').textContent = 'Estado actual: ' + (state.config.ESTADO_APP || 'ACTIVA');
+      updateHeader();
+      renderHistorico();
+      document.getElementById('scanInput').focus();
+    }
+
+    function logout() {
+      state.user = null;
+      DB.set('asada_user', null);
+      document.getElementById('superTab').classList.add('hidden');
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+    }
+
+    function switchTab(tabId, btn) {
+      if (tabId === 'superTab' && (!state.user || state.user.rol !== 'SUPER')) {
+        return;
+      }
+      ['tomaTab', 'consultaTab', 'nuevoAbonadoTab', 'histTab', 'superTab'].forEach(id =>
+        document.getElementById(id).classList.toggle('hidden', id !== tabId)
+      );
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (tabId === 'tomaTab') document.getElementById('scanInput').focus();
+      if (tabId === 'consultaTab') document.getElementById('searchCedula').focus();
+      if (tabId === 'nuevoAbonadoTab') {
+        document.getElementById('abAlert').innerHTML = '';
+        revisarMedidorDuplicado();
+        document.getElementById('abCedula').focus();
+      }
+      if (tabId === 'histTab') renderHistorico();
+    }
+
+    function buscarMedidor(codigoForzado) {
+      const code = String(codigoForzado || document.getElementById('scanInput').value).trim();
+      if (!code) return;
+      document.getElementById('scanInput').value = code;
+
+      const ab = state.abonados.find(x => String(x.codigo_barras || '').trim().toLowerCase() === code.toLowerCase());
+      const infoBox = document.getElementById('medidorInfo');
+      const form = document.getElementById('lecturaForm');
+
+      if (!ab) {
+        infoBox.classList.remove('hidden');
+        infoBox.innerHTML = `<strong style="color:var(--err);">Medidor "${code}" no encontrado.</strong> Presiona <em>Sincronizar</em> para descargar el catálogo actualizado.`;
+        form.classList.add('hidden');
+        state.medidorActivo = null;
+        return;
+      }
+
+      state.medidorActivo = ab;
+      const periodoActual = getNowInfo().periodo;
+      const existente = [...state.pendientes, ...state.historico].find(
+        l => String(l.periodo || '').trim() === periodoActual &&
+             String(l.codigo_barras || '').trim().toLowerCase() === code.toLowerCase()
+      );
+
+      infoBox.classList.remove('hidden');
+      infoBox.innerHTML = `
+        <div><strong>Abonado:</strong> ${ab.nombre_abonado} (${ab.id_abonado})</div>
+        <div><strong>Paja / Alias:</strong> ${ab.num_paja || 'Principal'} &nbsp;|&nbsp; <strong>Sector:</strong> ${ab.sector}</div>
+        ${existente ? `<div style="color:var(--warn);margin-top:4px;"><strong>⚠️ Ya tiene lectura en ${periodoActual} (${existente.lectura_actual} m³).</strong> Si guardas, se actualizará como corrección.</div>` : ''}
+      `;
+
+      document.getElementById('lectAnterior').value = ab.ultima_lectura;
+      document.getElementById('lectActual').value = existente ? existente.lectura_actual : '';
+      document.getElementById('estadoLectura').value = existente ? existente.estado_lectura : 'Normal';
+      document.getElementById('obsInput').value = existente ? existente.observaciones : '';
+      document.getElementById('formAlert').innerHTML = '';
+      calcConsumo();
+
+      form.classList.remove('hidden');
+      document.getElementById('lectActual').focus();
+    }
+
+    function calcConsumo() {
+      const ant = Number(document.getElementById('lectAnterior').value) || 0;
+      const actRaw = document.getElementById('lectActual').value;
+      if (actRaw === '') { document.getElementById('consumoCalc').value = ''; return; }
+      const cons = Number(actRaw) - ant;
+      document.getElementById('consumoCalc').value = cons.toFixed(2);
+      const alertBox = document.getElementById('formAlert');
+      if (cons < 0) {
+        alertBox.innerHTML = '<div class="alert alert-err">⚠️ Consumo negativo: revisa el número digitado.</div>';
+      } else {
+        alertBox.innerHTML = '';
+      }
+    }
+
+    function guardarLectura(e) {
+      e.preventDefault();
+      if (!state.medidorActivo) return;
+
+      const info = getNowInfo();
+      const ant = Number(document.getElementById('lectAnterior').value) || 0;
+      const act = Number(document.getElementById('lectActual').value);
+      const cons = Number((act - ant).toFixed(2));
+      const codigo = String(state.medidorActivo.codigo_barras || '').trim();
+
+      const registro = {
+        id_lectura: `${info.periodo}-${codigo}`,
+        periodo: info.periodo,
+        fecha_hora: info.fechaHora,
+        id_abonado: String(state.medidorActivo.id_abonado || '').trim(),
+        nombre_abonado: String(state.medidorActivo.nombre_abonado || '').trim(),
+        codigo_barras: codigo,
+        num_paja: String(state.medidorActivo.num_paja || '').trim(),
+        sector: String(state.medidorActivo.sector || '').trim(),
+        lectura_anterior: ant,
+        lectura_actual: act,
+        consumo_m3: cons,
+        estado_lectura: document.getElementById('estadoLectura').value,
+        observaciones: document.getElementById('obsInput').value.trim(),
+        usuario_lector: state.user.usuario,
+        auditoria: '',
+        sync_status: 'pendiente'
+      };
+
+      const idx = state.pendientes.findIndex(p => p.id_lectura === registro.id_lectura);
+      if (idx >= 0) state.pendientes[idx] = registro;
+      else state.pendientes.push(registro);
+
+      DB.set('asada_pendientes', state.pendientes);
+      DB.set('asada_last_date', info.fechaHora);
+
+      document.getElementById('formAlert').innerHTML = '<div class="alert alert-ok">✅ Lectura guardada localmente.</div>';
+      updateHeader();
+      if (navigator.onLine) syncUp();
+
+      setTimeout(() => { limpiarFormulario(); }, 900);
+    }
+
+    function limpiarFormulario() {
+      state.medidorActivo = null;
+      document.getElementById('scanInput').value = '';
+      document.getElementById('medidorInfo').classList.add('hidden');
+      document.getElementById('lecturaForm').classList.add('hidden');
+      document.getElementById('formAlert').innerHTML = '';
+      document.getElementById('scanInput').focus();
+    }
+
+    function buscarPorCedula() {
+      const input = document.getElementById('searchCedula');
+      const q = input.value.trim().toLowerCase();
+      const box = document.getElementById('cedulaResults');
+      if (!q) return;
+
+      input.value = '';
+      input.focus();
+
+      const matches = state.abonados.filter(a =>
+        String(a.id_abonado || '').toLowerCase().includes(q) ||
+        String(a.nombre_abonado || '').toLowerCase().includes(q)
+      );
+      if (!matches.length) {
+        box.innerHTML = '<div class="alert alert-warn">No se encontraron pajas asociadas a esa cédula o nombre.</div>';
+        return;
+      }
+
+      box.innerHTML = matches.map(m => `
+        <div class="info-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <strong>${m.nombre_abonado}</strong> (${m.id_abonado})<br/>
+            Medidor: <code>${m.codigo_barras}</code> • ${m.num_paja || 'Principal'} • Sector: ${m.sector} • Últ.: ${m.ultima_lectura} m³
+          </div>
+          <button class="btn btn-primary" style="width:auto;padding:8px 12px;" onclick="irAToma('${String(m.codigo_barras || '').trim()}')">Leer / Editar</button>
+        </div>
+      `).join('');
+    }
+
+    function irAToma(codigo) {
+      const tabBtn = document.querySelector('.tab-btn[data-tab="tomaTab"]');
+      switchTab('tomaTab', tabBtn);
+      buscarMedidor(codigo);
+    }
+
+    function revisarMedidorDuplicado() {
+      const code = document.getElementById('abCodigo').value.trim().toLowerCase();
+      const box = document.getElementById('abDupBox');
+      const text = document.getElementById('abDupText');
+      const chk = document.getElementById('abConfirmOverwrite');
+
+      if (!code) {
+        box.classList.add('hidden');
+        chk.checked = false;
+        return null;
+      }
+
+      const existente = state.abonados.find(a => String(a.codigo_barras || '').trim().toLowerCase() === code);
+      if (existente) {
+        text.innerHTML = `⚠️ El medidor <strong>${existente.codigo_barras}</strong> ya está registrado para <strong>${existente.nombre_abonado}</strong> (${existente.id_abonado}, ${existente.num_paja || 'Principal'}, sector ${existente.sector}).`;
+        box.classList.remove('hidden');
+        return existente;
+      }
+
+      box.classList.add('hidden');
+      chk.checked = false;
+      return null;
+    }
+
+    async function guardarNuevoAbonado(e) {
+      e.preventDefault();
+      if (!state.user) return;
+
+      const alertBox = document.getElementById('abAlert');
+      const existente = revisarMedidorDuplicado();
+      const overwrite = Boolean(existente && document.getElementById('abConfirmOverwrite').checked);
+
+      if (existente && !overwrite) {
+        alertBox.innerHTML = '<div class="alert alert-err">⚠️ Ese número de medidor ya existe. Marca la confirmación para sobrescribir o usa otro código.</div>';
+        return;
+      }
+
+      const nuevo = {
+        id_abonado: document.getElementById('abCedula').value.trim(),
+        nombre_abonado: document.getElementById('abNombre').value.trim(),
+        codigo_barras: document.getElementById('abCodigo').value.trim(),
+        num_paja: document.getElementById('abPaja').value.trim() || 'Principal',
+        sector: document.getElementById('abSector').value.trim(),
+        ultima_lectura: Number(document.getElementById('abUltLectura').value) || 0,
+        overwrite: overwrite
+      };
+
+      const idx = state.abonados.findIndex(a => String(a.codigo_barras || '').trim().toLowerCase() === nuevo.codigo_barras.toLowerCase());
+      if (idx >= 0) state.abonados[idx] = { ...nuevo };
+      else state.abonados.push({ ...nuevo });
+      DB.set('asada_abonados', state.abonados);
+
+      const pIdx = state.pendientesAbonados.findIndex(a => String(a.codigo_barras || '').trim().toLowerCase() === nuevo.codigo_barras.toLowerCase());
+      if (pIdx >= 0) state.pendientesAbonados[pIdx] = nuevo;
+      else state.pendientesAbonados.push(nuevo);
+      DB.set('asada_pendientes_abonados', state.pendientesAbonados);
+
+      updateHeader();
+      alertBox.innerHTML = '<div class="alert alert-ok">✅ Abonado guardado localmente.</div>';
+
+      if (navigator.onLine) {
+        await syncAbonadosUp();
+      }
+
+      document.getElementById('nuevoAbonadoForm').reset();
+      document.getElementById('abUltLectura').value = '0';
+      document.getElementById('abDupBox').classList.add('hidden');
+      document.getElementById('abConfirmOverwrite').checked = false;
+      document.getElementById('abCedula').focus();
+    }
+
+    async function syncAbonadosUp() {
+      if (!navigator.onLine || !Array.isArray(state.pendientesAbonados) || state.pendientesAbonados.length === 0) {
+        return;
+      }
+
+      const restantes = [];
+      const alertBox = document.getElementById('abAlert');
+      let ultimoError = '';
+
+      for (const ab of state.pendientesAbonados) {
+        const payloadAbonado = {
+          ...ab,
+          id_abonado: String(ab.id_abonado || '').trim(),
+          nombre_abonado: String(ab.nombre_abonado || '').trim(),
+          codigo_barras: String(ab.codigo_barras || '').trim(),
+          num_paja: String(ab.num_paja || 'Principal').trim(),
+          sector: String(ab.sector || '').trim(),
+          ultima_lectura: Number(ab.ultima_lectura) || 0
+        };
+
+        try {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'add_abonado',
+              usuario: state.user ? state.user.usuario : '',
+              overwrite: Boolean(payloadAbonado.overwrite),
+              abonado: payloadAbonado
+            })
+          });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            restantes.push(ab);
+            ultimoError = (data && (data.error || data.message)) || 'Error al guardar abonado en servidor.';
+          }
+        } catch (err) {
+          restantes.push(ab);
+          ultimoError = err.message || 'Error de red al subir abonado.';
+        }
+      }
+
+      state.pendientesAbonados = restantes;
+      DB.set('asada_pendientes_abonados', state.pendientesAbonados);
+      updateHeader();
+
+      if (ultimoError && alertBox) {
+        alertBox.innerHTML = `<div class="alert alert-warn">⚠️ ${ultimoError}</div>`;
+      }
+    }
+
+    function renderHistorico() {
+      const per = document.getElementById('filterPeriodo').value;
+      const txt = document.getElementById('filterTexto').value.trim().toLowerCase();
+      const tbody = document.getElementById('histBody');
+
+      const merged = [
+        ...state.pendientes,
+        ...state.historico.filter(h => !state.pendientes.some(p => p.id_lectura === h.id_lectura))
+      ];
+
+      const filtered = merged.filter(r => {
+        if (per && String(r.periodo || '').trim() !== per) return false;
+        if (txt) {
+          const hay = `${r.id_abonado} ${r.nombre_abonado} ${r.codigo_barras} ${r.sector}`.toLowerCase();
+          if (!hay.includes(txt)) return false;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = filtered.length ? filtered.map(r => `
+        <tr>
+          <td>${String(r.periodo || '').trim()}</td>
+          <td>${formatFechaEs(r.fecha_hora)}</td>
+          <td>${r.id_abonado}</td>
+          <td>${r.nombre_abonado}</td>
+          <td>${r.codigo_barras}</td>
+          <td>${r.sector}</td>
+          <td>${r.lectura_anterior}</td>
+          <td><strong>${r.lectura_actual}</strong></td>
+          <td>${r.consumo_m3}</td>
+          <td>${r.estado_lectura}</td>
+          <td>${r.sync_status === 'pendiente' ? '<span class="badge badge-warn">Pend.</span>' : '<span class="badge badge-ok">OK</span>'}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="11" style="text-align:center;color:var(--muted);">Sin registros para el filtro actual.</td></tr>';
+    }
+
+    async function syncDown() {
+      if (!navigator.onLine) return;
+      try {
+        const res = await fetch(API_URL + '?action=sync_down');
+        const data = await res.json();
+        if (data && data.ok) {
+          state.config = data.config || state.config;
+          state.abonados = Array.isArray(data.abonados) ? data.abonados : [];
+          state.historico = Array.isArray(data.lecturas) ? data.lecturas : [];
+          DB.set('asada_config', state.config);
+          DB.set('asada_abonados', state.abonados);
+          DB.set('asada_historico', state.historico);
+          renderHistorico();
+          updateHeader();
+          if (state.medidorActivo) {
+            buscarMedidor(state.medidorActivo.codigo_barras);
+          }
+        }
+      } catch (err) {
+        console.error('Error en syncDown:', err);
+      }
+    }
+
+    async function syncUp() {
+      if (!navigator.onLine || !Array.isArray(state.pendientes) || state.pendientes.length === 0) {
+        return;
+      }
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'sync_up',
+            usuario: state.user ? state.user.usuario : '',
+            lecturas: state.pendientes
+          })
+        });
+
+        const data = await res.json();
+        if (!data || !data.ok) {
+          console.error('sync_up rechazado:', data);
+          return;
+        }
+
+        if (Array.isArray(data.syncedIds)) {
+          const syncedSet = new Set(data.syncedIds.map(x => String(x).trim()));
+          state.pendientes = state.pendientes.filter(p => !syncedSet.has(String(p.id_lectura).trim()));
+          DB.set('asada_pendientes', state.pendientes);
+        }
+
+        updateHeader();
+      } catch (err) {
+        console.error('Error en syncUp:', err);
+      }
+    }
+
+    async function syncAll(silent) {
+      if (!navigator.onLine) {
+        if (!silent) alert('Sin conexión a internet. Los datos siguen seguros localmente.');
+        return;
+      }
+      try {
+        await syncAbonadosUp();
+        await syncUp();
+        await syncDown();
+        if (!silent) alert('Sincronización completada.');
+      } catch (err) {
+        if (!silent) alert('Error al sincronizar: ' + err.message);
+      }
+    }
+
+    async function toggleAppStatus(nuevoEstado) {
+      const msg = document.getElementById('superMsg').value.trim();
+      const box = document.getElementById('superAlert');
+      if (!state.user || state.user.rol !== 'SUPER') {
+        box.innerHTML = '<div class="alert alert-err">Acceso denegado: solo el Super Usuario puede cambiar el estado de la app.</div>';
+        return;
+      }
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'toggle_app',
+            usuario: state.user.usuario,
+            pin: state.pin,
+            estado: nuevoEstado,
+            mensaje: msg
+          })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          state.config = data.config;
+          DB.set('asada_config', state.config);
+          document.getElementById('superStatus').textContent = 'Estado actual: ' + state.config.ESTADO_APP;
+          box.innerHTML = `<div class="alert alert-ok">Estado actualizado a ${state.config.ESTADO_APP}.</div>`;
+        } else {
+          box.innerHTML = `<div class="alert alert-err">${(data && data.error) || 'Error al actualizar estado.'}</div>`;
+        }
+      } catch (err) {
+        box.innerHTML = `<div class="alert alert-err">${err.message}</div>`;
+      }
+    }
+
+    updateHeader();
+    if (state.user) enterApp();
+  </script>
+</body>
+</html>
