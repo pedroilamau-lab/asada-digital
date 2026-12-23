@@ -21,7 +21,7 @@
     button.secondary { background:#475569; }
     button.danger { background:var(--err); }
     button.ok { background:var(--ok); }
-    .row { display:flex; gap:8px; flex-wrap:wrap; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
     .row > * { flex:1 1 180px; }
     .tabs { display:flex; gap:6px; margin-bottom:12px; }
     .tabs button { margin-top:0; font-size:13px; padding:9px 6px; background:#e2e8f0; color:#0f172a; }
@@ -71,11 +71,14 @@
       <div id="viewLectura" class="card">
         <h3>Toma de lectura</h3>
         <div class="row">
-          <div>
+          <div style="flex:2 1 260px;">
             <label>Código / medidor</label>
-            <input id="lecCodigo" placeholder="Escanee o escriba" />
+            <div class="row" style="gap:6px;">
+              <input id="lecCodigo" placeholder="Escanee o escriba" enterkeyhint="search" style="flex:1 1 auto;" />
+              <button id="btnBuscarLectura" type="button" class="secondary" style="margin-top:0;flex:0 0 105px;" onclick="buscarAbonadoLectura()">Buscar</button>
+            </div>
           </div>
-          <div>
+          <div style="flex:1 1 130px;">
             <label>Periodo (YYYY-MM)</label>
             <input id="lecPeriodo" placeholder="2026-12" />
           </div>
@@ -103,18 +106,18 @@
         <div id="lecMsg" class="msg"></div>
       </div>
 
-      <!-- TAB 2: INCIDENCIAS, REEMPLAZO VOID Y SUSPENSIÓN -->
+      <!-- TAB 2: INCIDENCIAS, REEMPLAZO Y SUSPENSIÓN -->
       <div id="viewIncidencia" class="card hidden">
         <h3>Atención de incidencias y corte</h3>
-        <label>Escanear o ingresar número de medidor (o etiqueta VOID)</label>
-        <div class="row">
-          <input id="incCodigo" placeholder="Número de medidor" />
-          <button class="secondary" style="margin-top:0;flex:0 0 130px;" onclick="buscarAbonadoIncidencia()">Buscar</button>
+        <label>Escanear o ingresar número de medidor</label>
+        <div class="row" style="gap:6px;">
+          <input id="incCodigo" placeholder="Número de medidor o código de barras" enterkeyhint="search" style="flex:1 1 auto;" />
+          <button id="btnBuscarIncidencia" type="button" class="secondary" style="margin-top:0;flex:0 0 115px;" onclick="buscarAbonadoIncidencia()">Buscar</button>
         </div>
         <div id="incAbonadoBox" class="info-box hidden"></div>
 
         <label>Descripción del trabajo realizado</label>
-        <textarea id="incDetalle" rows="3" placeholder="Describa reparación, hallazgo o número de sello..."></textarea>
+        <textarea id="incDetalle" rows="3" placeholder="Ej. Se reemplaza medidor y se coloca etiqueta nueva..."></textarea>
 
         <div class="row">
           <div>
@@ -124,10 +127,10 @@
               <option value="NO_REPARADO">No reparado</option>
             </select>
           </div>
-          <div style="display:flex;align-items:flex-end;">
-            <label style="display:flex;gap:8px;align-items:center;margin:0;">
+          <div>
+            <label style="display:flex;gap:8px;align-items:center;margin:0;padding-bottom:8px;">
               <input id="incReiniciar" type="checkbox" style="width:auto;" onchange="toggleReinicio()" />
-              Reiniciar contador (etiqueta VOID)
+              Reiniciar contador (reemplazo de medidor)
             </label>
           </div>
         </div>
@@ -135,26 +138,36 @@
         <div id="reinicioBox" class="info-box hidden">
           <div class="row">
             <div>
-              <label>Numeración medidor anterior</label>
-              <input id="medAnterior" placeholder="Mismo código/serie anterior" />
+              <label>Lectura anterior medidor viejo (sistema)</label>
+              <input id="lecAnteriorViejo" type="number" readonly />
             </div>
             <div>
-              <label>Nueva numeración contador</label>
-              <input id="medNuevo" placeholder="Conserva código VOID del abonado" />
+              <label>Contador medidor dañado (cierre)</label>
+              <input id="lecSaliente" type="number" inputmode="numeric" placeholder="Ej. 50" oninput="calcularAjusteReemplazo()" />
             </div>
           </div>
           <div class="row">
             <div>
-              <label>Lectura saliente (anterior)</label>
-              <input id="lecSaliente" type="number" inputmode="numeric" />
+              <label>Contador medidor nuevo (arranque)</label>
+              <input id="lecInicial" type="number" inputmode="numeric" placeholder="Ej. 25" oninput="calcularAjusteReemplazo()" />
             </div>
             <div>
-              <label>Lectura inicial (nuevo)</label>
-              <input id="lecInicial" type="number" inputmode="numeric" value="0" />
+              <label>Consumo a facturar (medidor viejo)</label>
+              <input id="consumoAjuste" type="number" readonly />
             </div>
           </div>
-          <label>Serie física nueva (opcional)</label>
-          <input id="serieNueva" placeholder="Serie de fábrica del medidor instalado" />
+          <div class="row">
+            <div>
+              <label>Código / número medidor anterior</label>
+              <input id="medAnterior" placeholder="Conserva número del abonado" />
+            </div>
+            <div>
+              <label>Serie física medidor nuevo (opcional)</label>
+              <input id="serieNueva" placeholder="Serie de fábrica del nuevo" />
+            </div>
+          </div>
+          <input id="medNuevo" type="hidden" />
+          <div id="avisoReemplazo" class="info-box" style="margin-top:8px;"></div>
         </div>
 
         <button class="ok" onclick="atenderIncidencia()">Atender incidencia y guardar</button>
@@ -196,7 +209,6 @@
   <script>
     const qsApi = new URLSearchParams(location.search).get('api');
     const API_URL = qsApi || localStorage.getItem('asada_api_url') || 'https://script.google.com/macros/s/AKfycbzuj5Xqn9CPFg4dhoeG2jxNsySkTt1ki5lH7PEchAgr4pyCvKQMmPlxw0O3tEj6JnKz/exec';
-
     if (qsApi) localStorage.setItem('asada_api_url', qsApi);
 
     const STATE = {
@@ -231,34 +243,86 @@
     }
 
     function toggleReinicio() {
-      document.getElementById('reinicioBox').classList.toggle('hidden', !document.getElementById('incReiniciar').checked);
+      const visible = document.getElementById('incReiniciar').checked;
+      document.getElementById('reinicioBox').classList.toggle('hidden', !visible);
+      if (visible) calcularAjusteReemplazo();
     }
 
     function findAbonado(codigo) {
-      const c = String(codigo || '').trim();
-      return STATE.abonados.find(a => String(a.codigo_medidor || '').trim() === c) || null;
+      const c = String(codigo || '').trim().toUpperCase();
+      if (!c) return null;
+      return STATE.abonados.find(a => {
+        const med = String(a.codigo_medidor || a.Codigo_Barras_Medidor || a.medidor || '').trim().toUpperCase();
+        return med === c;
+      }) || null;
     }
 
     function renderAbonadoBox(elId, codigo) {
       const ab = findAbonado(codigo);
       const el = document.getElementById(elId);
-      if (!ab) { el.classList.add('hidden'); return; }
       el.classList.remove('hidden');
-      el.innerHTML = `<strong>${ab.nombre || 'Sin nombre'}</strong> · Estado: <b>${ab.estado_servicio || 'ACTIVO'}</b> · Últ. lectura: ${ab.ultima_lectura ?? 0}`;
+      if (!ab) {
+        el.innerHTML = '<span style="color:var(--warn);">No encontrado en caché local. Sincronice o verifique el código.</span>';
+        return null;
+      }
+      const nombre = ab.nombre || ab.Abonado || 'Sin nombre';
+      const estado = ab.estado_servicio || ab.Estado_Servicio || 'ACTIVO';
+      const ult = ab.ultima_lectura ?? ab.Lectura_Actual ?? 0;
+      el.innerHTML = `<strong>${nombre}</strong> · Estado: <b>${estado}</b> · Últ. lectura: ${ult}`;
+      return ab;
     }
 
-    document.getElementById('lecCodigo').addEventListener('change', e => {
-      const ab = findAbonado(e.target.value);
-      renderAbonadoBox('lecAbonadoInfo', e.target.value);
-      if (ab) document.getElementById('lecAnterior').value = ab.ultima_lectura ?? 0;
+    async function buscarAbonadoLectura() {
+      const cod = document.getElementById('lecCodigo').value.trim();
+      if (!cod) return;
+      if (!STATE.abonados.length && navigator.onLine) await syncDown();
+      const ab = renderAbonadoBox('lecAbonadoInfo', cod);
+      if (ab) document.getElementById('lecAnterior').value = ab.ultima_lectura ?? ab.Lectura_Actual ?? 0;
+    }
+
+    async function buscarAbonadoIncidencia() {
+      const cod = document.getElementById('incCodigo').value.trim();
+      if (!cod) return;
+      if (!STATE.abonados.length && navigator.onLine) await syncDown();
+      const ab = renderAbonadoBox('incAbonadoBox', cod);
+      if (ab) {
+        const med = ab.codigo_medidor || ab.Codigo_Barras_Medidor || cod;
+        const ult = Number(ab.ultima_lectura ?? ab.Lectura_Actual ?? 0);
+        document.getElementById('medAnterior').value = med;
+        document.getElementById('medNuevo').value = med;
+        document.getElementById('lecAnteriorViejo').value = ult;
+      }
+      calcularAjusteReemplazo();
+    }
+
+    function calcularAjusteReemplazo() {
+      const ant = Number(document.getElementById('lecAnteriorViejo').value || 0);
+      const cierre = Number(document.getElementById('lecSaliente').value || 0);
+      const inicio = Number(document.getElementById('lecInicial').value || 0);
+      const box = document.getElementById('avisoReemplazo');
+      if (!box) return;
+      const consumo = cierre - ant;
+      document.getElementById('consumoAjuste').value = consumo;
+      if (cierre < ant) {
+        box.innerHTML = `<span style="color:var(--err);">Revisión: cierre (${cierre}) menor que lectura anterior (${ant}). Verifique en auditoría.</span>`;
+      } else {
+        box.innerHTML = `Consumo medidor anterior: <b>${consumo}</b> m³ · Nuevo medidor inicia en <b>${inicio}</b> (conserva número del abonado).`;
+      }
+    }
+
+    document.getElementById('lecCodigo').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btnBuscarLectura').click();
+      }
     });
 
-    function buscarAbonadoIncidencia() {
-      const cod = document.getElementById('incCodigo').value.trim();
-      renderAbonadoBox('incAbonadoBox', cod);
-      const ab = findAbonado(cod);
-      if (ab) document.getElementById('medAnterior').value = ab.codigo_medidor || cod;
-    }
+    document.getElementById('incCodigo').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btnBuscarIncidencia').click();
+      }
+    });
 
     async function apiGet(params) {
       const url = new URL(API_URL);
@@ -377,16 +441,20 @@
       const detalle = document.getElementById('incDetalle').value.trim();
       const resultado = document.getElementById('incResultado').value;
       const reiniciar = document.getElementById('incReiniciar').checked;
+      const medAnt = document.getElementById('medAnterior').value.trim() || codigo;
+      const medNvo = document.getElementById('medNuevo').value.trim() || medAnt;
 
       enqueueOrRun('attend_incident', {
         codigo_medidor: codigo,
         detalle_trabajo: detalle,
         resultado,
         reiniciar_contador: reiniciar,
-        medidor_anterior: document.getElementById('medAnterior').value.trim(),
-        medidor_nuevo: document.getElementById('medNuevo').value.trim(),
+        medidor_anterior: medAnt,
+        medidor_nuevo: medNvo,
+        lectura_anterior_viejo: document.getElementById('lecAnteriorViejo').value,
         lectura_saliente: document.getElementById('lecSaliente').value,
         lectura_inicial: document.getElementById('lecInicial').value,
+        consumo_ajuste: document.getElementById('consumoAjuste').value,
         serie_medidor_nueva: document.getElementById('serieNueva').value.trim()
       }, 'incMsg');
     }
