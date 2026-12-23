@@ -296,19 +296,34 @@
     }
 
     function calcularAjusteReemplazo() {
-      const ant = Number(document.getElementById('lecAnteriorViejo').value || 0);
-      const cierre = Number(document.getElementById('lecSaliente').value || 0);
-      const inicio = Number(document.getElementById('lecInicial').value || 0);
-      const box = document.getElementById('avisoReemplazo');
-      if (!box) return;
-      const consumo = cierre - ant;
-      document.getElementById('consumoAjuste').value = consumo;
-      if (cierre < ant) {
-        box.innerHTML = `<span style="color:var(--err);">Revisión: cierre (${cierre}) menor que lectura anterior (${ant}). Verifique en auditoría.</span>`;
-      } else {
-        box.innerHTML = `Consumo medidor anterior: <b>${consumo}</b> m³ · Nuevo medidor inicia en <b>${inicio}</b> (conserva número del abonado).`;
-      }
-    }
+  const reiniciar = document.getElementById('incReiniciar').checked;
+  const salienteRaw = document.getElementById('lecSaliente').value.trim();
+  const inicialRaw = document.getElementById('lecInicial').value.trim();
+  const ant = Number(document.getElementById('lecAnteriorViejo').value || 0);
+  const box = document.getElementById('avisoReemplazo');
+  const consumoEl = document.getElementById('consumoAjuste');
+
+  if (!box || !consumoEl) return;
+
+  if (!reiniciar || salienteRaw === '') {
+    consumoEl.value = '';
+    box.innerHTML = reiniciar
+      ? 'Ingrese <b>Contador medidor dañado (cierre)</b> para calcular el ajuste.'
+      : '';
+    return;
+  }
+
+  const cierre = Number(salienteRaw);
+  const inicio = inicialRaw === '' ? 0 : Number(inicialRaw);
+  const consumo = cierre - ant;
+  consumoEl.value = consumo;
+
+  if (cierre < ant) {
+    box.innerHTML = `<span style="color:var(--err);">Revisión: cierre (${cierre}) menor que lectura anterior (${ant}). Verifique en auditoría.</span>`;
+  } else {
+    box.innerHTML = `Consumo medidor anterior: <b>${consumo}</b> m³ · Nuevo medidor inicia en <b>${inicio}</b> (conserva número del abonado).`;
+  }
+}
 
     document.getElementById('lecCodigo').addEventListener('keydown', e => {
       if (e.key === 'Enter') {
@@ -437,27 +452,49 @@
     }
 
     function atenderIncidencia() {
-      const codigo = document.getElementById('incCodigo').value.trim();
-      const detalle = document.getElementById('incDetalle').value.trim();
-      const resultado = document.getElementById('incResultado').value;
-      const reiniciar = document.getElementById('incReiniciar').checked;
-      const medAnt = document.getElementById('medAnterior').value.trim() || codigo;
-      const medNvo = document.getElementById('medNuevo').value.trim() || medAnt;
+  if (incSubmitting) return;
 
-      enqueueOrRun('attend_incident', {
-        codigo_medidor: codigo,
-        detalle_trabajo: detalle,
-        resultado,
-        reiniciar_contador: reiniciar,
-        medidor_anterior: medAnt,
-        medidor_nuevo: medNvo,
-        lectura_anterior_viejo: document.getElementById('lecAnteriorViejo').value,
-        lectura_saliente: document.getElementById('lecSaliente').value,
-        lectura_inicial: document.getElementById('lecInicial').value,
-        consumo_ajuste: document.getElementById('consumoAjuste').value,
-        serie_medidor_nueva: document.getElementById('serieNueva').value.trim()
-      }, 'incMsg');
-    }
+  const codigo = document.getElementById('incCodigo').value.trim();
+  if (!codigo) return showMsg('incMsg', 'Escanee o ingrese el número de medidor primero.', false);
+
+  const detalle = document.getElementById('incDetalle').value.trim();
+  const resultado = document.getElementById('incResultado').value;
+  const reiniciar = document.getElementById('incReiniciar').checked;
+  const medAnt = document.getElementById('medAnterior').value.trim() || codigo;
+  const medNvo = document.getElementById('medNuevo').value.trim() || medAnt;
+
+  const salienteRaw = reiniciar ? document.getElementById('lecSaliente').value.trim() : '';
+  const inicialRaw = reiniciar ? document.getElementById('lecInicial').value.trim() : '';
+  const antViejoRaw = reiniciar ? document.getElementById('lecAnteriorViejo').value.trim() : '';
+  const consumoRaw = reiniciar ? document.getElementById('consumoAjuste').value.trim() : '';
+
+  if (reiniciar && salienteRaw === '') {
+    return showMsg('incMsg', 'Indique el contador de cierre del medidor dañado para reiniciar.', false);
+  }
+
+  const btn = document.querySelector('#viewIncidencia button.ok');
+  incSubmitting = true;
+  if (btn) btn.disabled = true;
+
+  enqueueOrRun('attend_incident', {
+    codigo_medidor: codigo,
+    detalle_trabajo: detalle,
+    resultado,
+    reiniciar_contador: reiniciar,
+    medidor_anterior: medAnt,
+    medidor_nuevo: medNvo,
+    lectura_anterior_viejo: antViejoRaw,
+    lectura_saliente: salienteRaw,
+    lectura_inicial: inicialRaw,
+    consumo_ajuste: consumoRaw,
+    serie_medidor_nueva: document.getElementById('serieNueva').value.trim()
+  }, 'incMsg');
+
+  setTimeout(() => {
+    incSubmitting = false;
+    if (btn) btn.disabled = false;
+  }, 1500);
+}
 
     function suspenderPorFaltaPago() {
       const codigo = document.getElementById('incCodigo').value.trim();
