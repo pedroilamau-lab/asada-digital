@@ -410,28 +410,55 @@
     }
 
     function guardarLectura() {
-      const codigo = document.getElementById('lecCodigo').value.trim();
-      const periodo = document.getElementById('lecPeriodo').value.trim();
-      const ant = Number(document.getElementById('lecAnterior').value || 0);
-      const act = Number(document.getElementById('lecActual').value || 0);
-      const estado = document.getElementById('lecEstado').value;
-      const nota = document.getElementById('lecNota').value.trim();
-      if (!codigo) return showMsg('lecMsg', 'Ingrese el código del medidor.', false);
+  const codigoEl = document.getElementById('lecCodigo');
+  const codigo = codigoEl.value.trim();
+  const periodo = document.getElementById('lecPeriodo').value.trim();
+  const ant = Number(document.getElementById('lecAnterior').value || 0);
+  const act = Number(document.getElementById('lecActual').value || 0);
+  const estado = document.getElementById('lecEstado').value;
+  const nota = document.getElementById('lecNota').value.trim();
 
-      STATE.queue.push({
-        kind: 'lectura',
-        timestamp: new Date().toISOString(),
-        periodo, codigo_medidor: codigo,
-        abonado: (findAbonado(codigo) || {}).nombre || '',
-        lectura_anterior: ant, lectura_actual: act,
-        estado_lectura: estado, nota_incidencia: nota
-      });
-      const ab = findAbonado(codigo);
-      if (ab) ab.ultima_lectura = act;
-      saveState();
-      showMsg('lecMsg', 'Lectura guardada en cola local.');
-      if (navigator.onLine) sincronizarTodo();
-    }
+  if (!codigo) return showMsg('lecMsg', 'Ingrese el código del medidor.', false);
+
+  const duplicada = STATE.queue.some(
+    q => q.kind === 'lectura' &&
+      String(q.codigo_medidor || '').toUpperCase() === codigo.toUpperCase() &&
+      String(q.periodo || '') === periodo
+  );
+
+  STATE.queue.push({
+    kind: 'lectura',
+    timestamp: new Date().toISOString(),
+    periodo,
+    codigo_medidor: codigo,
+    abonado: (findAbonado(codigo) || {}).nombre || '',
+    lectura_anterior: ant,
+    lectura_actual: act,
+    estado_lectura: estado,
+    nota_incidencia: nota
+  });
+
+  const ab = findAbonado(codigo);
+  if (ab) ab.ultima_lectura = act;
+  saveState();
+
+  // Limpia campos para el siguiente abonado y devuelve el foco a DataWedge
+  codigoEl.value = '';
+  document.getElementById('lecAnterior').value = '';
+  document.getElementById('lecActual').value = '';
+  document.getElementById('lecEstado').value = 'NORMAL';
+  document.getElementById('lecNota').value = '';
+  const infoBox = document.getElementById('lecAbonadoInfo');
+  if (infoBox) {
+    infoBox.textContent = '';
+    infoBox.classList.add('hidden');
+  }
+  codigoEl.focus();
+
+  const avisoDup = duplicada ? ' (Aviso: ya había una lectura en cola para este medidor y periodo.)' : '';
+  showMsg('lecMsg', `Lectura de ${codigo} guardada en cola local.${avisoDup}`);
+  if (navigator.onLine) sincronizarTodo();
+}
 
     function enqueueOrRun(action, payload, msgId) {
       const s = STATE.session;
