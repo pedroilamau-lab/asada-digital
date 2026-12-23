@@ -195,7 +195,8 @@
 
   <script>
     const qsApi = new URLSearchParams(location.search).get('api');
-    const API_URL = qsApi || localStorage.getItem('asada_api_url') || 'https://script.google.com/macros/s/REEMPLAZAR_DEPLOY_ID/exec';
+    const API_URL = qsApi || localStorage.getItem('asada_api_url') || 'https://script.google.com/macros/s/AKfycbzuj5Xqn9CPFg4dhoeG2jxNsySkTt1ki5lH7PEchAgr4pyCvKQMmPlxw0O3tEj6JnKz/exec';
+
     if (qsApi) localStorage.setItem('asada_api_url', qsApi);
 
     const STATE = {
