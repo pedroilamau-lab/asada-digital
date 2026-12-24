@@ -1,10 +1,8 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f4c81" />
-  <link rel="manifest" href="./manifest.json" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>ASADA Digital</title>
   <style>
     :root { --primary:#0f4c81; --bg:#f4f7fa; --card:#fff; --border:#d8e1ea; --ok:#15803d; --warn:#b45309; --err:#b91c1c; }
@@ -23,48 +21,50 @@
     button.ok { background:var(--ok); }
     .row { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; }
     .row > * { flex:1 1 180px; }
-    .tabs { display:flex; gap:6px; margin-bottom:12px; }
-    .tabs button { margin-top:0; font-size:13px; padding:9px 6px; background:#e2e8f0; color:#0f172a; }
+    .tabs { display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+    .tabs button { margin-top:0; font-size:13px; padding:9px 10px; background:#e2e8f0; color:#0f172a; }
     .tabs button.active { background:var(--primary); color:#fff; }
     .msg { padding:10px; border-radius:8px; margin-top:10px; font-size:14px; display:none; }
     .msg.ok { display:block; background:#dcfce7; color:var(--ok); }
     .msg.err { display:block; background:#fee2e2; color:var(--err); }
     .hidden { display:none !important; }
     .info-box { background:#f8fafc; border:1px dashed var(--border); border-radius:8px; padding:10px; margin-top:10px; font-size:14px; }
+    .small { font-size:12px; color:#64748b; }
   </style>
 </head>
 <body>
   <header>
     <div>
       <strong id="appTitle">ASADA Digital</strong>
-      <div id="userMeta" style="font-size:12px;opacity:.9;">Sin sesión</div>
+      <div id="userBadge" class="small" style="color:#dbeafe;">Sin sesión</div>
     </div>
-    <div style="display:flex;gap:6px;align-items:center;">
-      <span id="netBadge" class="badge">Online</span>
-      <span id="queueBadge" class="badge">0 pend.</span>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <span id="netBadge" class="badge">Offline/Online</span>
+      <button id="btnLogout" type="button" class="secondary hidden" style="width:auto; margin:0; padding:6px 10px; font-size:12px;" onclick="logout()">Salir</button>
     </div>
   </header>
 
-  <div class="wrap">
+  <main class="wrap">
     <!-- LOGIN -->
-    <section id="loginView" class="card">
-      <h2>Iniciar sesión</h2>
+    <div id="viewLogin" class="card">
+      <h3>Iniciar sesión</h3>
       <label>Usuario</label>
-      <input id="loginUser" autocomplete="username" placeholder="Ej. lector1" />
+      <input id="loginUser" type="text" autocomplete="username" placeholder="Ej. lector1" />
       <label>PIN</label>
-      <input id="loginPin" type="password" inputmode="numeric" placeholder="PIN de acceso" />
-      <label>Clave secreta SUPER (solo dueño del sistema)</label>
-      <input id="loginSuperKey" type="password" placeholder="Dejar vacío para LECTOR / ADMIN" />
-      <button id="btnLogin">Entrar</button>
+      <input id="loginPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" />
+      <label>Clave SUPER (solo si aplica)</label>
+      <input id="loginSuper" type="password" placeholder="Opcional" />
+      <button type="button" onclick="doLogin()">Entrar</button>
       <div id="loginMsg" class="msg"></div>
-    </section>
+    </div>
 
     <!-- APP -->
-    <section id="appView" class="hidden">
+    <div id="viewApp" class="hidden">
       <div class="tabs">
-        <button id="tabLectura" class="active" onclick="switchTab('lectura')">Lectura</button>
-        <button id="tabIncidencia" onclick="switchTab('incidencia')">Incidencias / Corte</button>
-        <button id="tabAdmin" class="hidden" onclick="switchTab('admin')">Reportes / Control</button>
+        <button id="tabLectura" type="button" class="active" onclick="switchTab('lectura')">Lectura</button>
+        <button id="tabNuevoAbonado" type="button" onclick="switchTab('nuevoAbonado')">Nuevo Abonado</button>
+        <button id="tabIncidencias" type="button" onclick="switchTab('incidencias')">Incidencias / Corte</button>
+        <button id="tabAdmin" type="button" class="hidden" onclick="switchTab('admin')">Reportes / Control</button>
       </div>
 
       <!-- TAB 1: LECTURA -->
@@ -83,7 +83,9 @@
             <input id="lecPeriodo" placeholder="2026-12" />
           </div>
         </div>
+
         <div id="lecAbonadoInfo" class="info-box hidden"></div>
+
         <div class="row">
           <div>
             <label>Lectura anterior</label>
@@ -94,495 +96,532 @@
             <input id="lecActual" type="number" inputmode="numeric" />
           </div>
         </div>
+
         <label>Estado de lectura</label>
         <select id="lecEstado">
           <option value="NORMAL">Normal</option>
-          <option value="INCIDENCIA">Incidencia (requiere atención)</option>
+          <option value="MEDIDOR_DANADO">Medidor dañado</option>
+          <option value="NO_ACCESO">No acceso</option>
+          <option value="FUGA">Fuga visible</option>
         </select>
-        <label>Nota / motivo de incidencia</label>
-        <input id="lecNota" placeholder="Ej. Vidrio quebrado, fuga, tapa dañada" />
-        <button onclick="guardarLectura()">Guardar lectura</button>
-        <button class="secondary" onclick="sincronizarTodo()">Sincronizar pendientes ahora</button>
+
+        <label>Nota de incidencia (opcional)</label>
+        <textarea id="lecNota" rows="2" placeholder="Observaciones en campo..."></textarea>
+
+        <button type="button" onclick="guardarLectura()">Guardar lectura</button>
+        <button type="button" class="secondary" onclick="syncAll()">Sincronizar ahora (<span id="queueCount">0</span>)</button>
         <div id="lecMsg" class="msg"></div>
       </div>
 
-      <!-- TAB 2: INCIDENCIAS, REEMPLAZO Y SUSPENSIÓN -->
-      <div id="viewIncidencia" class="card hidden">
-        <h3>Atención de incidencias y corte</h3>
-        <label>Escanear o ingresar número de medidor</label>
+      <!-- TAB NUEVO ABONADO -->
+      <div id="viewNuevoAbonado" class="card hidden">
+        <h3>Agregar Nuevo Abonado</h3>
+
+        <label>ID / Cédula del Abonado</label>
+        <input id="abId" type="text" placeholder="Ej. 301230456" />
+
+        <label>Nombre completo del Abonado</label>
+        <input id="abNombre" type="text" placeholder="Ej. Juan Pérez Mora" />
+
+        <label>Código de barras / Número de medidor</label>
+        <input id="abCodigo" type="text" placeholder="Ej. MED-011" />
+
+        <label>Número de paja / Alias</label>
+        <input id="abPaja" type="text" placeholder="Ej. Casa principal" />
+
+        <label>Sector</label>
+        <input id="abSector" type="text" placeholder="Ej. Centro" />
+
+        <button type="button" onclick="agregarNuevoAbonado()">Guardar nuevo abonado</button>
+        <div id="abMsg" class="msg"></div>
+      </div>
+
+      <!-- TAB INCIDENCIAS / CORTE -->
+      <div id="viewIncidencias" class="card hidden">
+        <h3>Incidencias / Corte</h3>
         <div class="row" style="gap:6px;">
-          <input id="incCodigo" placeholder="Número de medidor o código de barras" enterkeyhint="search" style="flex:1 1 auto;" />
-          <button id="btnBuscarIncidencia" type="button" class="secondary" style="margin-top:0;flex:0 0 115px;" onclick="buscarAbonadoIncidencia()">Buscar</button>
+          <input id="incCodigo" placeholder="Código / medidor (Ej. MED-002)" style="flex:1 1 auto;" />
+          <button type="button" class="secondary" style="margin-top:0;flex:0 0 105px;" onclick="buscarAbonadoIncidencia()">Buscar</button>
         </div>
-        <div id="incAbonadoBox" class="info-box hidden"></div>
+        <div id="incAbonadoInfo" class="info-box hidden"></div>
 
         <label>Descripción del trabajo realizado</label>
-        <textarea id="incDetalle" rows="3" placeholder="Ej. Se reemplaza medidor y se coloca etiqueta nueva..."></textarea>
+        <textarea id="incDetalle" rows="2" placeholder="Ej. Se reemplaza medidor y se coloca etiqueta nueva..."></textarea>
 
         <div class="row">
           <div>
             <label>Resultado de atención</label>
             <select id="incResultado">
               <option value="REPARADO">Reparado</option>
-              <option value="NO_REPARADO">No reparado</option>
+              <option value="REEMPLAZADO">Reemplazado</option>
+              <option value="PENDIENTE">Pendiente</option>
             </select>
           </div>
-          <div>
-            <label style="display:flex;gap:8px;align-items:center;margin:0;padding-bottom:8px;">
-              <input id="incReiniciar" type="checkbox" style="width:auto;" onchange="toggleReinicio()" />
-              Reiniciar contador (reemplazo de medidor)
-            </label>
+          <div style="display:flex; align-items:center; gap:8px; padding-top:24px;">
+            <input id="incReiniciar" type="checkbox" style="width:auto;" onchange="toggleReinicio()" />
+            <label for="incReiniciar" style="margin:0;">Reiniciar contador (reemplazo de medidor)</label>
           </div>
         </div>
 
-        <div id="reinicioBox" class="info-box hidden">
+        <div id="incReinicioBox" class="info-box hidden">
           <div class="row">
             <div>
-              <label>Lectura anterior medidor viejo (sistema)</label>
-              <input id="lecAnteriorViejo" type="number" readonly />
+              <label>Lectura anterior medidor viejo</label>
+              <input id="incAntViejo" type="number" inputmode="numeric" oninput="calcAjuste()" />
             </div>
             <div>
               <label>Contador medidor dañado (cierre)</label>
-              <input id="lecSaliente" type="number" inputmode="numeric" placeholder="Ej. 50" oninput="calcularAjusteReemplazo()" />
+              <input id="incSaliente" type="number" inputmode="numeric" oninput="calcAjuste()" />
             </div>
           </div>
           <div class="row">
             <div>
               <label>Contador medidor nuevo (arranque)</label>
-              <input id="lecInicial" type="number" inputmode="numeric" placeholder="Ej. 25" oninput="calcularAjusteReemplazo()" />
+              <input id="incInicial" type="number" inputmode="numeric" oninput="calcAjuste()" />
             </div>
             <div>
               <label>Consumo a facturar (medidor viejo)</label>
-              <input id="consumoAjuste" type="number" readonly />
+              <input id="incAjuste" type="number" readonly />
             </div>
           </div>
           <div class="row">
             <div>
               <label>Código / número medidor anterior</label>
-              <input id="medAnterior" placeholder="Conserva número del abonado" />
+              <input id="incMedAnt" type="text" />
             </div>
             <div>
               <label>Serie física medidor nuevo (opcional)</label>
-              <input id="serieNueva" placeholder="Serie de fábrica del nuevo" />
+              <input id="incSerieNvo" type="text" />
             </div>
           </div>
-          <input id="medNuevo" type="hidden" />
-          <div id="avisoReemplazo" class="info-box" style="margin-top:8px;"></div>
         </div>
 
-        <button class="ok" onclick="atenderIncidencia()">Atender incidencia y guardar</button>
+        <button id="btnAtenderInc" type="button" class="ok" onclick="atenderIncidencia()">Atender incidencia y guardar</button>
+        <div id="incMsg" class="msg"></div>
 
-        <hr style="margin:18px 0;border:none;border-top:1px solid var(--border);" />
-        <h3>Suspensión por falta de pago</h3>
+        <hr style="margin:18px 0; border:none; border-top:1px solid var(--border);" />
+        <h4>Suspensión por falta de pago</h4>
         <label>Motivo / orden de corte</label>
         <input id="suspMotivo" value="Falta de pago" />
-        <button class="danger" onclick="suspenderPorFaltaPago()">Suspender servicio por falta de pago</button>
-        <button id="btnReconectar" class="secondary hidden" onclick="reconectarServicio()">Reactivar servicio (ACTIVO)</button>
-        <div id="incMsg" class="msg"></div>
+        <button type="button" class="danger" onclick="suspenderServicio()">Suspender servicio por falta de pago</button>
+        <div id="suspMsg" class="msg"></div>
       </div>
 
-      <!-- TAB 3: ADMIN / SUPER -->
+      <!-- TAB ADMIN -->
       <div id="viewAdmin" class="card hidden">
-        <h3>Exportar reportes Excel (.xlsx) por correo</h3>
-        <label>Correo electrónico destino</label>
-        <input id="repEmail" type="email" placeholder="admin@asada.go.cr" />
-        <button onclick="enviarReporte('abonados')">Obtener reporte de abonados</button>
-        <label>Periodo de lecturas (vacío = histórico total)</label>
-        <input id="repPeriodo" type="month" />
-        <button onclick="enviarReporte('lecturas')">Obtener reporte de lecturas</button>
+        <h3>Reportes / Control</h3>
+        <label>Correo destino para reporte (.xlsx)</label>
+        <input id="repEmail" type="email" placeholder="junta@asada.org" />
+        <label>Tipo de reporte</label>
+        <select id="repTipo">
+          <option value="abonados">Abonados</option>
+          <option value="lecturas">Registro Lecturas</option>
+        </select>
+        <button type="button" onclick="enviarReporte()">Enviar reporte por correo</button>
+        <div id="repMsg" class="msg"></div>
 
-        <div id="superPanel" class="hidden">
-          <hr style="margin:18px 0;border:none;border-top:1px solid var(--border);" />
-          <h3>Control de dueño (SUPER)</h3>
-          <div class="row">
-            <button class="danger" onclick="toggleApp('SUSPENDIDA')">Suspender ASADA</button>
-            <button class="ok" onclick="toggleApp('ACTIVA')">Activar ASADA</button>
-          </div>
+        <hr style="margin:18px 0; border:none; border-top:1px solid var(--border);" />
+        <h4>Estado global de la ASADA</h4>
+        <div class="row">
+          <button type="button" class="ok" onclick="toggleApp('ACTIVA')">Marcar ACTIVA</button>
+          <button type="button" class="danger" onclick="toggleApp('SUSPENDIDA')">Marcar SUSPENDIDA</button>
         </div>
-        <div id="adminMsg" class="msg"></div>
+        <div id="appStateMsg" class="msg"></div>
       </div>
-
-      <button class="secondary" onclick="cerrarSesion()">Cerrar sesión</button>
-    </section>
-  </div>
+    </div>
+  </main>
 
   <script>
-    const qsApi = new URLSearchParams(location.search).get('api');
-    const API_URL = qsApi || localStorage.getItem('asada_api_url') || 'https://script.google.com/macros/s/AKfycbzuj5Xqn9CPFg4dhoeG2jxNsySkTt1ki5lH7PEchAgr4pyCvKQMmPlxw0O3tEj6JnKz/exec';
-    if (qsApi) localStorage.setItem('asada_api_url', qsApi);
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzuj5Xqn9CPFg4dhoeG2jxNsySkTt1ki5lH7PEchAgr4pyCvKQMmPlxw0O3tEj6J/exec';
 
     const STATE = {
-      session: JSON.parse(localStorage.getItem('asada_session') || 'null'),
-      abonados: JSON.parse(localStorage.getItem('asada_abonados') || '[]'),
-      queue: JSON.parse(localStorage.getItem('asada_queue') || '[]')
+      session: null,
+      abonados: [],
+      queue: []
     };
+
+    function loadState() {
+      try {
+        const s = localStorage.getItem('asada_session');
+        const a = localStorage.getItem('asada_abonados');
+        const q = localStorage.getItem('asada_queue');
+        if (s) STATE.session = JSON.parse(s);
+        if (a) STATE.abonados = JSON.parse(a);
+        if (q) STATE.queue = JSON.parse(q);
+      } catch (_) {}
+      updateQueueBadge();
+    }
 
     function saveState() {
       localStorage.setItem('asada_session', JSON.stringify(STATE.session));
       localStorage.setItem('asada_abonados', JSON.stringify(STATE.abonados));
       localStorage.setItem('asada_queue', JSON.stringify(STATE.queue));
-      document.getElementById('queueBadge').textContent = `${STATE.queue.length} pend.`;
+      updateQueueBadge();
     }
 
-    function updateNetBadge() {
-      const el = document.getElementById('netBadge');
-      el.textContent = navigator.onLine ? 'Online' : 'Offline';
+    function updateQueueBadge() {
+      const el = document.getElementById('queueCount');
+      if (el) el.textContent = String(STATE.queue.length);
     }
 
     function showMsg(id, text, ok = true) {
       const el = document.getElementById(id);
+      if (!el) return;
       el.textContent = text;
       el.className = 'msg ' + (ok ? 'ok' : 'err');
     }
 
+    function updateNetBadge() {
+      const el = document.getElementById('netBadge');
+      if (!el) return;
+      el.textContent = navigator.onLine ? 'En línea' : 'Sin conexión';
+    }
+
+    async function doLogin() {
+      const usuario = document.getElementById('loginUser').value.trim();
+      const pin = document.getElementById('loginPin').value.trim();
+      const superKey = document.getElementById('loginSuper').value.trim();
+      if (!usuario || !pin) return showMsg('loginMsg', 'Ingrese usuario y PIN.', false);
+
+      try {
+        const url = `${API_URL}?action=login&usuario=${encodeURIComponent(usuario)}&pin=${encodeURIComponent(pin)}&superKey=${encodeURIComponent(superKey)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.ok) return showMsg('loginMsg', data.error || 'Error al iniciar sesión.', false);
+
+        STATE.session = { usuario, pin, superKey, user: data.user, config: data.config };
+        saveState();
+        renderSession();
+        await syncDown();
+      } catch (err) {
+        showMsg('loginMsg', 'No se pudo conectar: ' + err.message, false);
+      }
+    }
+
+    function logout() {
+      STATE.session = null;
+      saveState();
+      renderSession();
+    }
+
+    function renderSession() {
+      const logged = Boolean(STATE.session);
+      document.getElementById('viewLogin').classList.toggle('hidden', logged);
+      document.getElementById('viewApp').classList.toggle('hidden', !logged);
+      document.getElementById('btnLogout').classList.toggle('hidden', !logged);
+
+      if (!logged) {
+        document.getElementById('userBadge').textContent = 'Sin sesión';
+        return;
+      }
+
+      const u = STATE.session.user || {};
+      const cfg = STATE.session.config || {};
+      document.getElementById('appTitle').textContent = cfg.NOMBRE_ASADA || 'ASADA Digital';
+      document.getElementById('userBadge').textContent = `${u.nombre || u.usuario} · ${u.rol || ''}`;
+
+      const isAdminOrSuper = ['ADMIN', 'SUPER'].includes(String(u.rol || '').toUpperCase());
+      document.getElementById('tabAdmin').classList.toggle('hidden', !isAdminOrSuper);
+
+      const perEl = document.getElementById('lecPeriodo');
+      if (perEl && !perEl.value) {
+        const now = new Date();
+        perEl.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      }
+    }
+
     function switchTab(tab) {
-      ['lectura', 'incidencia', 'admin'].forEach(t => {
-        document.getElementById('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('active', t === tab);
-        document.getElementById('view' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
+      const map = {
+        lectura: 'viewLectura',
+        nuevoAbonado: 'viewNuevoAbonado',
+        incidencias: 'viewIncidencias',
+        admin: 'viewAdmin'
+      };
+      Object.entries(map).forEach(([k, id]) => {
+        document.getElementById(id).classList.toggle('hidden', k !== tab);
       });
+      document.getElementById('tabLectura').classList.toggle('active', tab === 'lectura');
+      document.getElementById('tabNuevoAbonado').classList.toggle('active', tab === 'nuevoAbonado');
+      document.getElementById('tabIncidencias').classList.toggle('active', tab === 'incidencias');
+      document.getElementById('tabAdmin').classList.toggle('active', tab === 'admin');
+    }
+
+    async function syncDown() {
+      if (!STATE.session || !navigator.onLine) return;
+      const { usuario, pin, superKey } = STATE.session;
+      const url = `${API_URL}?action=sync_down&usuario=${encodeURIComponent(usuario)}&pin=${encodeURIComponent(pin)}&superKey=${encodeURIComponent(superKey || '')}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.abonados)) {
+        STATE.abonados = data.abonados;
+        saveState();
+      }
+    }
+
+    function findAbonado(code) {
+      const c = String(code || '').trim().toUpperCase();
+      return STATE.abonados.find(a => String(a.codigo_medidor || '').trim().toUpperCase() === c) || null;
+    }
+
+    function buscarAbonadoLectura() {
+      const code = document.getElementById('lecCodigo').value.trim();
+      const ab = findAbonado(code);
+      const box = document.getElementById('lecAbonadoInfo');
+      if (!ab) {
+        box.className = 'info-box';
+        box.classList.remove('hidden');
+        box.textContent = 'No encontrado en caché local. Puede guardar o sincronizar.';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = `<strong>${ab.nombre}</strong> · Estado: <strong>${ab.estado_servicio}</strong> · Últ. lectura: ${ab.ultima_lectura}`;
+      document.getElementById('lecAnterior').value = ab.ultima_lectura ?? 0;
+    }
+
+    function buscarAbonadoIncidencia() {
+      const code = document.getElementById('incCodigo').value.trim();
+      const ab = findAbonado(code);
+      const box = document.getElementById('incAbonadoInfo');
+      if (!ab) {
+        box.className = 'info-box';
+        box.classList.remove('hidden');
+        box.textContent = 'No encontrado en caché local.';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = `<strong>${ab.nombre}</strong> · Estado: <strong>${ab.estado_servicio}</strong> · Últ. lectura: ${ab.ultima_lectura}`;
+      document.getElementById('incAntViejo').value = ab.ultima_lectura ?? 0;
+      document.getElementById('incMedAnt').value = ab.codigo_medidor || code;
+      calcAjuste();
     }
 
     function toggleReinicio() {
-      const visible = document.getElementById('incReiniciar').checked;
-      document.getElementById('reinicioBox').classList.toggle('hidden', !visible);
-      if (visible) calcularAjusteReemplazo();
+      const checked = document.getElementById('incReiniciar').checked;
+      document.getElementById('incReinicioBox').classList.toggle('hidden', !checked);
+      calcAjuste();
     }
 
-    function findAbonado(codigo) {
-      const c = String(codigo || '').trim().toUpperCase();
-      if (!c) return null;
-      return STATE.abonados.find(a => {
-        const med = String(a.codigo_medidor || a.Codigo_Barras_Medidor || a.medidor || '').trim().toUpperCase();
-        return med === c;
-      }) || null;
+    function calcAjuste() {
+      const ant = Number(document.getElementById('incAntViejo').value);
+      const sal = Number(document.getElementById('incSaliente').value);
+      const out = document.getElementById('incAjuste');
+      if (document.getElementById('incReiniciar').checked && !isNaN(ant) && !isNaN(sal) && document.getElementById('incSaliente').value !== '') {
+        out.value = sal - ant;
+      } else {
+        out.value = '';
+      }
     }
 
-    function renderAbonadoBox(elId, codigo) {
+    function guardarLectura() {
+      const codigo = document.getElementById('lecCodigo').value.trim();
+      const periodo = document.getElementById('lecPeriodo').value.trim();
+      const anterior = Number(document.getElementById('lecAnterior').value || 0);
+      const actual = Number(document.getElementById('lecActual').value);
+      const estado = document.getElementById('lecEstado').value;
+      const nota = document.getElementById('lecNota').value.trim();
+
+      if (!codigo || isNaN(actual)) {
+        return showMsg('lecMsg', 'Indique código y lectura actual.', false);
+      }
+
       const ab = findAbonado(codigo);
-      const el = document.getElementById(elId);
-      el.classList.remove('hidden');
-      if (!ab) {
-        el.innerHTML = '<span style="color:var(--warn);">No encontrado en caché local. Sincronice o verifique el código.</span>';
-        return null;
-      }
-      const nombre = ab.nombre || ab.Abonado || 'Sin nombre';
-      const estado = ab.estado_servicio || ab.Estado_Servicio || 'ACTIVO';
-      const ult = ab.ultima_lectura ?? ab.Lectura_Actual ?? 0;
-      el.innerHTML = `<strong>${nombre}</strong> · Estado: <b>${estado}</b> · Últ. lectura: ${ult}`;
-      return ab;
+      const item = {
+        timestamp: new Date().toISOString(),
+        periodo,
+        codigo_medidor: codigo,
+        abonado: ab ? ab.nombre : '',
+        lectura_anterior: anterior,
+        lectura_actual: actual,
+        estado_lectura: estado,
+        nota_incidencia: nota
+      };
+
+      enqueueOrRun('sync_up', { lecturas: [item] }, 'lecMsg', () => {
+        if (ab) ab.ultima_lectura = actual;
+        saveState();
+        document.getElementById('lecCodigo').value = '';
+        document.getElementById('lecAnterior').value = '';
+        document.getElementById('lecActual').value = '';
+        document.getElementById('lecNota').value = '';
+        document.getElementById('lecAbonadoInfo').classList.add('hidden');
+        document.getElementById('lecCodigo').focus();
+      });
     }
 
-    async function buscarAbonadoLectura() {
-      const cod = document.getElementById('lecCodigo').value.trim();
-      if (!cod) return;
-      if (!STATE.abonados.length && navigator.onLine) await syncDown();
-      const ab = renderAbonadoBox('lecAbonadoInfo', cod);
-      if (ab) document.getElementById('lecAnterior').value = ab.ultima_lectura ?? ab.Lectura_Actual ?? 0;
+    function agregarNuevoAbonado() {
+      const idEl = document.getElementById('abId');
+      const nomEl = document.getElementById('abNombre');
+      const codEl = document.getElementById('abCodigo');
+      const pajaEl = document.getElementById('abPaja');
+      const secEl = document.getElementById('abSector');
+
+      const id_abonado = (idEl?.value || '').trim();
+      const nombre_abonado = (nomEl?.value || '').trim();
+      const codigo_medidor = (codEl?.value || '').trim();
+      const num_paja_alias = (pajaEl?.value || '').trim();
+      const sector = (secEl?.value || '').trim();
+
+      if (!id_abonado || !nombre_abonado || !codigo_medidor) {
+        return showMsg('abMsg', 'Complete ID, Nombre y Código de medidor.', false);
+      }
+
+      const payload = { id_abonado, nombre_abonado, codigo_medidor, num_paja_alias, sector };
+      enqueueOrRun('add_abonado', payload, 'abMsg', (data) => {
+        const nuevo = (data && data.abonado) || {
+          ID_Abonado: id_abonado,
+          Nombre_Abonado: nombre_abonado,
+          Codigo_Barras_Medidor: codigo_medidor,
+          Num_Paja_Alias: num_paja_alias,
+          Sector: sector,
+          codigo_medidor,
+          nombre: nombre_abonado,
+          paja: num_paja_alias,
+          sector,
+          estado_servicio: 'ACTIVO',
+          ultima_lectura: 0
+        };
+        if (!findAbonado(codigo_medidor)) {
+          STATE.abonados.push(nuevo);
+          saveState();
+        }
+        idEl.value = '';
+        nomEl.value = '';
+        codEl.value = '';
+        pajaEl.value = '';
+        secEl.value = '';
+        idEl.focus();
+      });
     }
 
-    async function buscarAbonadoIncidencia() {
-      const cod = document.getElementById('incCodigo').value.trim();
-      if (!cod) return;
-      if (!STATE.abonados.length && navigator.onLine) await syncDown();
-      const ab = renderAbonadoBox('incAbonadoBox', cod);
-      if (ab) {
-        const med = ab.codigo_medidor || ab.Codigo_Barras_Medidor || cod;
-        const ult = Number(ab.ultima_lectura ?? ab.Lectura_Actual ?? 0);
-        document.getElementById('medAnterior').value = med;
-        document.getElementById('medNuevo').value = med;
-        document.getElementById('lecAnteriorViejo').value = ult;
-      }
-      calcularAjusteReemplazo();
+    let incBusy = false;
+    function atenderIncidencia() {
+      if (incBusy) return;
+      const codigo = document.getElementById('incCodigo').value.trim();
+      if (!codigo) return showMsg('incMsg', 'Indique el código del medidor.', false);
+
+      const reiniciar = document.getElementById('incReiniciar').checked;
+      const payload = {
+        timestamp: new Date().toISOString(),
+        codigo_medidor: codigo,
+        resultado: document.getElementById('incResultado').value,
+        reiniciar_contador: reiniciar,
+        medidor_anterior: document.getElementById('incMedAnt').value.trim() || codigo,
+        medidor_nuevo: codigo,
+        lectura_anterior_viejo: document.getElementById('incAntViejo').value,
+        lectura_saliente: document.getElementById('incSaliente').value,
+        lectura_inicial: document.getElementById('incInicial').value,
+        serie_medidor_nueva: document.getElementById('incSerieNvo').value.trim(),
+        detalle_trabajo: document.getElementById('incDetalle').value.trim()
+      };
+
+      incBusy = true;
+      const btn = document.getElementById('btnAtenderInc');
+      btn.disabled = true;
+
+      enqueueOrRun('attend_incident', payload, 'incMsg', async () => {
+        document.getElementById('incDetalle').value = '';
+        document.getElementById('incSaliente').value = '';
+        document.getElementById('incInicial').value = '';
+        document.getElementById('incSerieNvo').value = '';
+        await syncDown();
+      }, () => {
+        incBusy = false;
+        btn.disabled = false;
+      });
     }
 
-    function calcularAjusteReemplazo() {
-  const reiniciar = document.getElementById('incReiniciar').checked;
-  const salienteRaw = document.getElementById('lecSaliente').value.trim();
-  const inicialRaw = document.getElementById('lecInicial').value.trim();
-  const ant = Number(document.getElementById('lecAnteriorViejo').value || 0);
-  const box = document.getElementById('avisoReemplazo');
-  const consumoEl = document.getElementById('consumoAjuste');
+    function suspenderServicio() {
+      const codigo = document.getElementById('incCodigo').value.trim();
+      const motivo = document.getElementById('suspMotivo').value.trim() || 'Falta de pago';
+      if (!codigo) return showMsg('suspMsg', 'Indique el código del medidor.', false);
 
-  if (!box || !consumoEl) return;
-
-  if (!reiniciar || salienteRaw === '') {
-    consumoEl.value = '';
-    box.innerHTML = reiniciar
-      ? 'Ingrese <b>Contador medidor dañado (cierre)</b> para calcular el ajuste.'
-      : '';
-    return;
-  }
-
-  const cierre = Number(salienteRaw);
-  const inicio = inicialRaw === '' ? 0 : Number(inicialRaw);
-  const consumo = cierre - ant;
-  consumoEl.value = consumo;
-
-  if (cierre < ant) {
-    box.innerHTML = `<span style="color:var(--err);">Revisión: cierre (${cierre}) menor que lectura anterior (${ant}). Verifique en auditoría.</span>`;
-  } else {
-    box.innerHTML = `Consumo medidor anterior: <b>${consumo}</b> m³ · Nuevo medidor inicia en <b>${inicio}</b> (conserva número del abonado).`;
-  }
-}
-
-    document.getElementById('lecCodigo').addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        document.getElementById('btnBuscarLectura').click();
-      }
-    });
-
-    document.getElementById('incCodigo').addEventListener('keydown', e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        document.getElementById('btnBuscarIncidencia').click();
-      }
-    });
-
-    async function apiGet(params) {
-      const url = new URL(API_URL);
-      Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null) url.searchParams.set(k, v); });
-      const res = await fetch(url.toString());
-      return res.json();
+      enqueueOrRun('suspend_service', { codigo_medidor: codigo, motivo }, 'suspMsg', async () => {
+        await syncDown();
+        buscarAbonadoIncidencia();
+      });
     }
 
-    async function apiPost(body) {
+    function enviarReporte() {
+      const email = document.getElementById('repEmail').value.trim();
+      const tipo = document.getElementById('repTipo').value;
+      if (!email) return showMsg('repMsg', 'Indique un correo destino.', false);
+      enqueueOrRun('send_report', { email, tipo }, 'repMsg');
+    }
+
+    function toggleApp(estado) {
+      enqueueOrRun('toggle_app', { estado }, 'appStateMsg');
+    }
+
+    async function postApi(action, payload) {
+      const { usuario, pin, superKey } = STATE.session;
+      const body = Object.assign({ action, usuario, pin, superKey }, payload);
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(body)
       });
-      return res.json();
+      return await res.json();
     }
 
-    document.getElementById('btnLogin').onclick = async () => {
-      const usuario = document.getElementById('loginUser').value.trim();
-      const pin = document.getElementById('loginPin').value.trim();
-      const superKey = document.getElementById('loginSuperKey').value.trim();
-      try {
-        const data = await apiGet({ action: 'login', usuario, pin, superKey });
-        if (!data.ok) return showMsg('loginMsg', data.error || 'Error al iniciar', false);
-        STATE.session = { usuario, pin, superKey, ...data.user, config: data.config };
+    async function enqueueOrRun(action, payload, msgId, onSuccess, onFinally) {
+      if (!STATE.session) return showMsg(msgId, 'Sin sesión activa.', false);
+
+      if (!navigator.onLine) {
+        STATE.queue.push({ action, payload });
         saveState();
-        enterApp();
-        syncDown();
-      } catch (e) {
-        showMsg('loginMsg', 'Sin conexión al servidor: ' + e.message, false);
+        showMsg(msgId, 'Sin conexión: guardado en cola local.', true);
+        if (onSuccess) await onSuccess(null);
+        if (onFinally) onFinally();
+        return;
       }
-    };
 
-    async function syncDown() {
-      if (!navigator.onLine || !STATE.session) return;
       try {
-        const data = await apiGet({
-          action: 'sync_down',
-          usuario: STATE.session.usuario,
-          pin: STATE.session.pin,
-          superKey: STATE.session.superKey
-        });
-        if (data.ok && Array.isArray(data.abonados)) {
-          STATE.abonados = data.abonados;
-          saveState();
+        const data = await postApi(action, payload);
+        if (!data.ok) {
+          showMsg(msgId, data.error || 'Error en servidor.', false);
+        } else {
+          showMsg(msgId, data.message || 'Guardado correctamente.', true);
+          if (onSuccess) await onSuccess(data);
         }
-      } catch (_) {}
-    }
-
-    function enterApp() {
-      const s = STATE.session;
-      if (!s) return;
-      document.getElementById('loginView').classList.add('hidden');
-      document.getElementById('appView').classList.remove('hidden');
-      document.getElementById('appTitle').textContent = (s.config && s.config.NOMBRE_ASADA) || 'ASADA Digital';
-      document.getElementById('userMeta').textContent = `${s.nombre} (${s.rol})`;
-      const isAdminOrSuper = s.rol === 'ADMIN' || s.rol === 'SUPER';
-      document.getElementById('tabAdmin').classList.toggle('hidden', !isAdminOrSuper);
-      document.getElementById('superPanel').classList.toggle('hidden', s.rol !== 'SUPER');
-      document.getElementById('btnReconectar').classList.toggle('hidden', !isAdminOrSuper);
-      if (!document.getElementById('lecPeriodo').value) {
-        document.getElementById('lecPeriodo').value = new Date().toISOString().slice(0, 7);
+      } catch (err) {
+        STATE.queue.push({ action, payload });
+        saveState();
+        showMsg(msgId, 'Error de red; encolado para reintento: ' + err.message, true);
+      } finally {
+        if (onFinally) onFinally();
       }
     }
 
-    function cerrarSesion() {
-      STATE.session = null;
+    async function syncAll() {
+      if (!STATE.session || !navigator.onLine || STATE.queue.length === 0) return;
+      const pending = STATE.queue.slice();
+      const remaining = [];
+
+      for (const item of pending) {
+        try {
+          const data = await postApi(item.action, item.payload);
+          if (!data.ok) remaining.push(item);
+        } catch (_) {
+          remaining.push(item);
+        }
+      }
+
+      STATE.queue = remaining;
       saveState();
-      location.reload();
+      await syncDown();
+      showMsg('lecMsg', remaining.length === 0 ? 'Cola sincronizada por completo.' : `Quedan ${remaining.length} pendiente(s).`, remaining.length === 0);
     }
 
-    function guardarLectura() {
-  const codigoEl = document.getElementById('lecCodigo');
-  const periodoEl = document.getElementById('lecPeriodo');
-  const antEl = document.getElementById('lecAnterior');
-  const actEl = document.getElementById('lecActual');
-  const estadoEl = document.getElementById('lecEstado');
-  const notaEl = document.getElementById('lecNota');
-
-  const codigo = (codigoEl?.value || '').trim();
-  const periodo = (periodoEl?.value || '').trim();
-  const ant = Number(antEl?.value || 0);
-  const act = Number(actEl?.value || 0);
-  const estado = estadoEl?.value || 'NORMAL';
-  const nota = (notaEl?.value || '').trim();
-
-  if (!codigo) {
-    showMsg('lecMsg', 'Ingrese el código del medidor.', false);
-    codigoEl?.focus();
-    return;
-  }
-
-  const duplicada = Array.isArray(STATE.queue) && STATE.queue.some(
-    q => q.kind === 'lectura' &&
-      String(q.codigo_medidor || '').toUpperCase() === codigo.toUpperCase() &&
-      String(q.periodo || '') === periodo
-  );
-
-  const abonadoObj = typeof findAbonado === 'function' ? findAbonado(codigo) : null;
-
-  STATE.queue.push({
-    kind: 'lectura',
-    timestamp: new Date().toISOString(),
-    periodo,
-    codigo_medidor: codigo,
-    abonado: abonadoObj?.nombre || '',
-    lectura_anterior: ant,
-    lectura_actual: act,
-    estado_lectura: estado,
-    nota_incidencia: nota
-  });
-
-  if (abonadoObj) abonadoObj.ultima_lectura = act;
-  saveState();
-
-  // Reset SIEMPRE, incluso si algo falla al sincronizar
-  if (codigoEl) codigoEl.value = '';
-  if (antEl) antEl.value = '';
-  if (actEl) actEl.value = '';
-  if (estadoEl) estadoEl.value = 'NORMAL';
-  if (notaEl) notaEl.value = '';
-
-  const infoBox = document.getElementById('lecAbonadoInfo');
-  if (infoBox) {
-    infoBox.textContent = '';
-    infoBox.style.display = 'none';
-    infoBox.classList.add('hidden');
-  }
-
-  codigoEl?.focus();
-
-  const avisoDup = duplicada ? ' (Aviso: ya había una lectura en cola para este medidor y periodo.)' : '';
-  showMsg('lecMsg', `Lectura de ${codigo} guardada en cola local.${avisoDup}`);
-
-  if (navigator.onLine && typeof sincronizarTodo === 'function') {
-    Promise.resolve().then(() => sincronizarTodo()).catch(() => {});
-  }
-}
-
-    function atenderIncidencia() {
-  if (incSubmitting) return;
-
-  const codigo = document.getElementById('incCodigo').value.trim();
-  if (!codigo) return showMsg('incMsg', 'Escanee o ingrese el número de medidor primero.', false);
-
-  const detalle = document.getElementById('incDetalle').value.trim();
-  const resultado = document.getElementById('incResultado').value;
-  const reiniciar = document.getElementById('incReiniciar').checked;
-  const medAnt = document.getElementById('medAnterior').value.trim() || codigo;
-  const medNvo = document.getElementById('medNuevo').value.trim() || medAnt;
-
-  const salienteRaw = reiniciar ? document.getElementById('lecSaliente').value.trim() : '';
-  const inicialRaw = reiniciar ? document.getElementById('lecInicial').value.trim() : '';
-  const antViejoRaw = reiniciar ? document.getElementById('lecAnteriorViejo').value.trim() : '';
-  const consumoRaw = reiniciar ? document.getElementById('consumoAjuste').value.trim() : '';
-
-  if (reiniciar && salienteRaw === '') {
-    return showMsg('incMsg', 'Indique el contador de cierre del medidor dañado para reiniciar.', false);
-  }
-
-  const btn = document.querySelector('#viewIncidencia button.ok');
-  incSubmitting = true;
-  if (btn) btn.disabled = true;
-
-  enqueueOrRun('attend_incident', {
-    codigo_medidor: codigo,
-    detalle_trabajo: detalle,
-    resultado,
-    reiniciar_contador: reiniciar,
-    medidor_anterior: medAnt,
-    medidor_nuevo: medNvo,
-    lectura_anterior_viejo: antViejoRaw,
-    lectura_saliente: salienteRaw,
-    lectura_inicial: inicialRaw,
-    consumo_ajuste: consumoRaw,
-    serie_medidor_nueva: document.getElementById('serieNueva').value.trim()
-  }, 'incMsg');
-
-  setTimeout(() => {
-    incSubmitting = false;
-    if (btn) btn.disabled = false;
-  }, 1500);
-}
-
-    function suspenderPorFaltaPago() {
-      const codigo = document.getElementById('incCodigo').value.trim();
-      if (!codigo) return showMsg('incMsg', 'Escanee o ingrese el medidor primero.', false);
-      if (!confirm(`¿Confirmar suspensión por falta de pago para el medidor ${codigo}?`)) return;
-      enqueueOrRun('suspend_service', {
-        codigo_medidor: codigo,
-        motivo: document.getElementById('suspMotivo').value.trim()
-      }, 'incMsg');
-    }
-
-    function reconectarServicio() {
-      const codigo = document.getElementById('incCodigo').value.trim();
-      if (!codigo) return showMsg('incMsg', 'Ingrese el medidor.', false);
-      enqueueOrRun('reconnect_service', { codigo_medidor: codigo }, 'incMsg');
-    }
-
-    function enviarReporte(tipo) {
-      const email = document.getElementById('repEmail').value.trim();
-      const periodo = document.getElementById('repPeriodo').value.trim();
-      enqueueOrRun('send_report', { tipo, periodo: tipo === 'lecturas' ? periodo : '', email }, 'adminMsg');
-    }
-
-    function toggleApp(estado) {
-      enqueueOrRun('toggle_app', { estado }, 'adminMsg');
-    }
-
-    async function sincronizarTodo() {
-      if (!navigator.onLine || !STATE.session || STATE.queue.length === 0) return;
-      const s = STATE.session;
-      const lecturas = STATE.queue.filter(q => q.kind === 'lectura');
-      const actions = STATE.queue.filter(q => q.kind === 'action');
-
-      try {
-        if (lecturas.length > 0) {
-          const r = await apiPost({
-            action: 'sync_up',
-            usuario: s.usuario, pin: s.pin, superKey: s.superKey,
-            lecturas
-          });
-          if (!r.ok) return;
-        }
-        const remainingActions = [];
-        for (const a of actions) {
-          const r = await apiPost(a.payload);
-          if (!r.ok) remainingActions.push(a);
-        }
-        STATE.queue = remainingActions;
-        saveState();
-        showMsg('lecMsg', 'Sincronización completada.');
-        syncDown();
-      } catch (_) {}
-    }
-
-    window.addEventListener('online', () => { updateNetBadge(); sincronizarTodo(); });
+    window.addEventListener('online', () => { updateNetBadge(); syncAll(); });
     window.addEventListener('offline', updateNetBadge);
+
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
     }
+
+    loadState();
     updateNetBadge();
-    saveState();
-    if (STATE.session) { enterApp(); syncDown(); }
+    renderSession();
   </script>
 </body>
 </html>
