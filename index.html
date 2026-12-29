@@ -12,7 +12,7 @@
     .badge { font-size:12px; padding:4px 8px; border-radius:999px; background:rgba(255,255,255,.18); }
     .wrap { max-width:720px; margin:16px auto; padding:0 12px 48px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:14px; }
-    h2,h3 { margin:0 0 10px; }
+    h2,h3,h4 { margin:0 0 10px; }
     label { display:block; font-size:13px; font-weight:600; margin:10px 0 4px; }
     input,select,textarea,button { width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border); font-size:15px; }
     button { background:var(--primary); color:#fff; border:none; font-weight:600; cursor:pointer; margin-top:10px; }
@@ -205,6 +205,13 @@
         <input id="suspMotivo" value="Falta de pago" />
         <button type="button" class="danger" onclick="suspenderServicio()">Suspender servicio por falta de pago</button>
         <div id="suspMsg" class="msg"></div>
+
+        <hr style="margin:18px 0; border:none; border-top:1px solid var(--border);" />
+        <h4>Reconexión de servicio</h4>
+        <label>Motivo / constancia de reconexión</label>
+        <input id="reconMotivo" value="Reconexión por pago verificado" />
+        <button type="button" class="ok" onclick="reconectarServicio()">Reconectar servicio (marcar ACTIVO)</button>
+        <div id="reconMsg" class="msg"></div>
       </div>
 
       <!-- TAB ADMIN -->
@@ -524,6 +531,7 @@
         document.getElementById('incInicial').value = '';
         document.getElementById('incSerieNvo').value = '';
         await syncDown();
+        buscarAbonadoIncidencia();
       }, () => {
         incBusy = false;
         btn.disabled = false;
@@ -535,7 +543,24 @@
       const motivo = document.getElementById('suspMotivo').value.trim() || 'Falta de pago';
       if (!codigo) return showMsg('suspMsg', 'Indique el código del medidor.', false);
 
+      const okConfirm = confirm(`¿Confirmas SUSPENDER el servicio del medidor ${codigo}?\nMotivo: ${motivo}`);
+      if (!okConfirm) return;
+
       enqueueOrRun('suspend_service', { codigo_medidor: codigo, motivo }, 'suspMsg', async () => {
+        await syncDown();
+        buscarAbonadoIncidencia();
+      });
+    }
+
+    function reconectarServicio() {
+      const codigo = document.getElementById('incCodigo').value.trim();
+      const motivo = document.getElementById('reconMotivo').value.trim() || 'Reconexión por pago verificado';
+      if (!codigo) return showMsg('reconMsg', 'Indique el código del medidor.', false);
+
+      const okConfirm = confirm(`¿Confirmas RECONECTAR (marcar ACTIVO) el servicio del medidor ${codigo}?\nMotivo: ${motivo}`);
+      if (!okConfirm) return;
+
+      enqueueOrRun('reconnect_service', { codigo_medidor: codigo, motivo }, 'reconMsg', async () => {
         await syncDown();
         buscarAbonadoIncidencia();
       });
