@@ -1,4 +1,4 @@
-const CACHE_NAME = 'asada-digital-v11';
+const CACHE_NAME = 'asada-digital-v12';
 const ASSETS = [
   './',
   './index.html',
